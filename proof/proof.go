@@ -190,9 +190,6 @@ func Verify(key crypto.PublicKey, proof ap.Proof, context any, raw []byte) error
 
 	switch proof.CryptoSuite {
 	case "eddsa-jcs-2022":
-		if options.Context == nil {
-			options.Context = context
-		}
 
 	case "mldsa44-jcs-2024":
 		options.Context = context
