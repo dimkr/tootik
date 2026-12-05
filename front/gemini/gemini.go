@@ -271,7 +271,7 @@ func (gl *Listener) getCertificate(ctx context.Context) (tls.Certificate, error)
 	}
 
 	if priv == nil {
-		priv, err = ecdsa.GenerateKey(elliptic.P256(), nil)
+		priv, err = ecdsa.GenerateKey(elliptic.P384(), nil)
 		if err != nil {
 			return tls.Certificate{}, err
 		}
