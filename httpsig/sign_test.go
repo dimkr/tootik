@@ -29,7 +29,7 @@ import (
 )
 
 func TestSign_HappyFlow(t *testing.T) {
-	priv, err := rsa.GenerateKey(nil, 2048)
+	priv, err := rsa.GenerateKey(nil, 3072)
 	assert.NoError(t, err)
 
 	body := []byte(`{"id":"a"}`)
@@ -49,7 +49,7 @@ func TestSign_HappyFlow(t *testing.T) {
 }
 
 func TestSign_Get(t *testing.T) {
-	priv, err := rsa.GenerateKey(nil, 2048)
+	priv, err := rsa.GenerateKey(nil, 3072)
 	assert.NoError(t, err)
 
 	body := []byte(`{"id":"a"}`)
@@ -66,7 +66,7 @@ func TestSign_Get(t *testing.T) {
 }
 
 func TestSign_NoKeyID(t *testing.T) {
-	priv, err := rsa.GenerateKey(nil, 2048)
+	priv, err := rsa.GenerateKey(nil, 3072)
 	assert.NoError(t, err)
 
 	body := []byte(`{"id":"a"}`)
@@ -96,7 +96,7 @@ func TestSign_WrongKeyType(t *testing.T) {
 }
 
 func TestSign_MissingHeader(t *testing.T) {
-	priv, err := rsa.GenerateKey(nil, 2048)
+	priv, err := rsa.GenerateKey(nil, 3072)
 	assert.NoError(t, err)
 
 	body := []byte(`{"id":"a"}`)

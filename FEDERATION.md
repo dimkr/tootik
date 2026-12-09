@@ -33,7 +33,7 @@ tootik implements [draft-cavage-http-signatures](https://datatracker.ietf.org/do
 * It always uses `rsa-sha256` and puts `algorithm="rsa-sha256"` in outgoing requests
 * If `algorithm` is specified in an incoming request, it must be `rsa-sha256` or `hs2019`
 * It validates `Host`, `Date` (see `MaxRequestAge`) and `Digest`
-* Validation ensures that key size is between 2048 and 8192
+* It signs outgoing requests with 3072-bit keys and rejects requests with keys under 2048 or over 8192 bits
 * Incoming `POST` requests must have at least `headers="(request-target) host date digest"`
 * All other incoming requests must have at least `headers="(request-target) host date"`
 * Outgoing `POST` requests have `headers="(request-target) host date content-type digest"`
