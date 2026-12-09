@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/KarpelesLab/slhdsa"
 	"github.com/btcsuite/btcutil/base58"
 )
 
@@ -53,6 +54,16 @@ func EncodeMLDSA44PublicKey(key *mldsa.PublicKey) string {
 	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0x90, 0x24}, key.Bytes()...))
 }
 
+// EncodeSLHDSASHA2128sPrivateKey encodes a SLH-DSA-SHA2-128s private key.
+func EncodeSLHDSASHA2128sPrivateKey(key *slhdsa.PrivateKey) string {
+	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0x9d, 0x26}, key.Bytes()...))
+}
+
+// EncodeSLHDSASHA2128sPublicKey encodes a SLH-DSA-SHA2-128s public key.
+func EncodeSLHDSASHA2128sPublicKey(key *slhdsa.PublicKey) string {
+	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0xa0, 0x24}, key.Bytes()...))
+}
+
 // DecodePrivateKey decodes a private key encoded by [EncodeEd25519PrivateKey] or [EncodeMLDSA44PrivateKey].
 func DecodePrivateKey(key string) (PrivateKey, error) {
 	if len(key) == 0 {
@@ -79,6 +90,8 @@ func DecodePrivateKey(key string) (PrivateKey, error) {
 		return ed25519.NewKeyFromSeed(rawKey[2:]), nil
 	} else if len(rawKey) == 2+mldsa.PrivateKeySize && rawKey[0] == 0x9a && rawKey[1] == 0x26 {
 		return mldsa.NewPrivateKey(mldsa.MLDSA44(), rawKey[2:])
+	} else if len(rawKey) == 2+slhdsa.SHA2_128s.PrivateKeySize() && rawKey[0] == 0x9d && rawKey[1] == 0x26 {
+		return slhdsa.NewPrivateKey(slhdsa.SHA2_128s, rawKey[2:])
 	} else if len(rawKey) >= 2 {
 		return nil, fmt.Errorf("invalid key prefix: %02x%02x", rawKey[0], rawKey[1])
 	} else {
@@ -112,6 +125,8 @@ func DecodePublicKey(key string) (crypto.PublicKey, error) {
 		return ed25519.PublicKey(rawKey[2:]), nil
 	} else if len(rawKey) == 2+mldsa.MLDSA44PublicKeySize && rawKey[0] == 0x90 && rawKey[1] == 0x24 {
 		return mldsa.NewPublicKey(mldsa.MLDSA44(), rawKey[2:])
+	} else if len(rawKey) == 2+slhdsa.SHA2_128s.PublicKeySize() && rawKey[0] == 0xa0 && rawKey[1] == 0x24 {
+		return slhdsa.NewPublicKey(slhdsa.SHA2_128s, rawKey[2:])
 	} else if len(rawKey) >= 2 {
 		return nil, fmt.Errorf("invalid prefix: %02x%02x", rawKey[0], rawKey[1])
 	} else {

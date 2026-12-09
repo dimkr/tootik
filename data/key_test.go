@@ -21,6 +21,8 @@ import (
 	"crypto/ed25519"
 	"crypto/mldsa"
 	"testing"
+
+	"github.com/KarpelesLab/slhdsa"
 )
 
 // https://codeberg.org/fediverse/fep/src/commit/480415584237eb19cb7373b6a25faa6fa6e3a200/fep/521b/fep-521b.md
@@ -61,6 +63,29 @@ func Test_MLDSA44(t *testing.T) {
 		t.Fatalf("Failed to decode public key: %v", err)
 	}
 	if !decodedPub.(*mldsa.PublicKey).Equal(pub) {
+		t.Fatal("Keys are different")
+	}
+}
+
+func Test_SLHDSA128s(t *testing.T) {
+	priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	if err != nil {
+		t.Fatalf("Failed to generate: %v", err)
+	}
+
+	decodedPriv, err := DecodePrivateKey(EncodeSLHDSASHA2128sPrivateKey(priv))
+	if err != nil {
+		t.Fatalf("Failed to decode private key: %v", err)
+	}
+	if !decodedPriv.(*slhdsa.PrivateKey).Equal(priv) {
+		t.Fatal("Private keys are different")
+	}
+
+	decodedPub, err := DecodePublicKey(EncodeSLHDSASHA2128sPublicKey(&priv.PublicKey))
+	if err != nil {
+		t.Fatalf("Failed to decode public key: %v", err)
+	}
+	if !decodedPub.(*slhdsa.PublicKey).Equal(&priv.PublicKey) {
 		t.Fatal("Keys are different")
 	}
 }

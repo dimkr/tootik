@@ -32,6 +32,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/KarpelesLab/slhdsa"
 	"github.com/btcsuite/btcutil/base58"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/httpsig"
@@ -103,6 +104,9 @@ func create(key httpsig.Key, now time.Time, doc, context any) (ap.Proof, error) 
 	case *mldsa.PrivateKey:
 		proof.CryptoSuite = "mldsa44-jcs-2024"
 
+	case *slhdsa.PrivateKey:
+		proof.CryptoSuite = "slhdsa128-jcs-2024"
+
 	default:
 		return ap.Proof{}, fmt.Errorf("wrong key type: %T", key.PrivateKey)
 	}
@@ -131,6 +135,14 @@ func create(key httpsig.Key, now time.Time, doc, context any) (ap.Proof, error) 
 		}
 
 		proof.Value = "u" + base64.RawURLEncoding.EncodeToString(sig)
+
+	case *slhdsa.PrivateKey:
+		sig, err := v.Sign(nil, append(cfgHash[:], docHash[:]...), nil)
+		if err != nil {
+			return ap.Proof{}, err
+		}
+
+		proof.Value = "u" + base64.RawURLEncoding.EncodeToString(sig)
 	}
 
 	return proof, nil
@@ -149,6 +161,7 @@ func Add(key httpsig.Key, now time.Time, raw []byte) ([]byte, error) {
 	}
 
 	m["proof"] = proof
+
 	return json.Marshal(m)
 }
 
@@ -191,7 +204,7 @@ func Verify(key crypto.PublicKey, proof ap.Proof, context any, raw []byte) error
 	switch proof.CryptoSuite {
 	case "eddsa-jcs-2022":
 
-	case "mldsa44-jcs-2024":
+	case "mldsa44-jcs-2024", "slhdsa128-jcs-2024":
 		options.Context = context
 
 	default:
@@ -237,6 +250,25 @@ func Verify(key crypto.PublicKey, proof ap.Proof, context any, raw []byte) error
 
 		if err := mldsa.Verify(mlKey, append(cfgHash[:], docHash[:]...), sig, nil); err != nil {
 			return fmt.Errorf("proof verification failed: %w", err)
+		}
+
+	case "slhdsa128-jcs-2024":
+		if proof.Value[0] != 'u' {
+			return errors.New("invalid value: " + proof.Value)
+		}
+
+		slhKey, ok := key.(*slhdsa.PublicKey)
+		if !ok {
+			return fmt.Errorf("wrong key type: %T", key)
+		}
+
+		sig, err := base64.RawURLEncoding.DecodeString(proof.Value[1:])
+		if err != nil {
+			return fmt.Errorf("failed to decode proof: %w", err)
+		}
+
+		if !slhKey.Verify(sig, append(cfgHash[:], docHash[:]...), nil) {
+			return errors.New("proof verification failed")
 		}
 	}
 

@@ -22,15 +22,21 @@ import (
 
 	"crypto/mldsa"
 
+	"github.com/KarpelesLab/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/httpsig"
 )
 
-var mldsa44DIDRegex = regexp.MustCompile(`\bdid:key:` + ap.MLDSA44PubBase64 + `(?:[\/#?]|$)`)
+var (
+	slhdsasha2128sDIDRegex = regexp.MustCompile(`\bdid:key:` + ap.SLHDSASHA2128PubBase64 + `(?:[\/#?]|$)`)
+	mldsa44DIDRegex        = regexp.MustCompile(`\bdid:key:` + ap.MLDSA44PubBase64 + `(?:[\/#?]|$)`)
+)
 
 // SigningKey the key that should be used to create proofs on behalf of actor.
-func SigningKey(id string, keys [3]httpsig.Key) httpsig.Key {
-	if mldsa44DIDRegex.MatchString(id) {
+func SigningKey(id string, keys [4]httpsig.Key) httpsig.Key {
+	if slhdsasha2128sDIDRegex.MatchString(id) {
+		return keys[3]
+	} else if mldsa44DIDRegex.MatchString(id) {
 		return keys[2]
 	}
 
@@ -38,8 +44,15 @@ func SigningKey(id string, keys [3]httpsig.Key) httpsig.Key {
 }
 
 // SigningSeed the key that should be used to create proofs on behalf of actor.
-func SigningSeed(actor *ap.Actor, ed25519Seed, mldsa44Seed []byte) httpsig.Key {
-	if mldsa44DIDRegex.MatchString(actor.ID) {
+func SigningSeed(actor *ap.Actor, ed25519Seed, mldsa44Seed, shldssasha2128sKey []byte) httpsig.Key {
+	if slhdsasha2128sDIDRegex.MatchString(actor.ID) {
+		if priv, err := slhdsa.NewPrivateKey(slhdsa.SHA2_128s, shldssasha2128sKey); err == nil {
+			return httpsig.Key{
+				ID:         actor.AssertionMethod[1].ID,
+				PrivateKey: priv,
+			}
+		}
+	} else if mldsa44DIDRegex.MatchString(actor.ID) {
 		if priv, err := mldsa.NewPrivateKey(mldsa.MLDSA44(), mldsa44Seed); err == nil {
 			return httpsig.Key{
 				ID:         actor.AssertionMethod[1].ID,

@@ -20,6 +20,7 @@ require (
 )
 
 require (
+	github.com/KarpelesLab/slhdsa v0.2.0 // indirect
 	github.com/ajstarks/svgo v0.0.0-20211024235047-1546f124cd8b // indirect
 	github.com/alecthomas/kong v1.12.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
