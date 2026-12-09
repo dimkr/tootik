@@ -45,7 +45,7 @@ type Listener struct {
 	DB           *sql.DB
 	Resolver     *Resolver
 	AppActor     *ap.Actor
-	AppActorKeys [3]httpsig.Key
+	AppActorKeys [4]httpsig.Key
 	Addr         string
 	Cert         string
 	Key          string

@@ -55,7 +55,7 @@ type deliveryJob struct {
 
 type deliveryTask struct {
 	Job     deliveryJob
-	Keys    [3]httpsig.Key
+	Keys    [4]httpsig.Key
 	Request *http.Request
 	Inbox   string
 }
@@ -182,7 +182,7 @@ func (q *Queue) ProcessBatch(ctx context.Context) (int, error) {
 			continue
 		}
 
-		keys := [3]httpsig.Key{
+		keys := [4]httpsig.Key{
 			{ID: row.Actor.PublicKey.ID, PrivateKey: rsaPrivKey},
 			{ID: row.Actor.AssertionMethod[0].ID, PrivateKey: ed25519.NewKeyFromSeed(row.Ed25519Seed)},
 			{ID: row.Actor.AssertionMethod[1].ID, PrivateKey: mldsa44Priv},
@@ -326,7 +326,7 @@ func (q *Queue) consume(ctx context.Context, requests <-chan *deliveryTask, even
 func (q *Queue) queueTask(
 	ctx context.Context,
 	job deliveryJob,
-	keys [3]httpsig.Key,
+	keys [4]httpsig.Key,
 	inbox, contentLength string,
 	followers *partialFollowers,
 	tasks []chan *deliveryTask,
@@ -369,7 +369,7 @@ func (q *Queue) queueTask(
 func (q *Queue) queueTasks(
 	ctx context.Context,
 	job deliveryJob,
-	keys [3]httpsig.Key,
+	keys [4]httpsig.Key,
 	followers *partialFollowers,
 	tasks []chan *deliveryTask,
 	events chan<- deliveryEvent,

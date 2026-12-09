@@ -32,7 +32,7 @@ import (
 
 // CreateApplicationActor creates the special "actor" user.
 // This user is used to sign outgoing requests not initiated by a particular user.
-func CreateApplicationActor(ctx context.Context, domain string, db *sql.DB, cfg *cfg.Config) (*ap.Actor, [3]httpsig.Key, error) {
+func CreateApplicationActor(ctx context.Context, domain string, db *sql.DB, cfg *cfg.Config) (*ap.Actor, [4]httpsig.Key, error) {
 	var actor ap.Actor
 	var rsaPrivKeyDer, ed25519Seed, mldsa44Seed []byte
 	if err := db.QueryRowContext(
@@ -47,20 +47,20 @@ func CreateApplicationActor(ctx context.Context, domain string, db *sql.DB, cfg 
 	); errors.Is(err, sql.ErrNoRows) {
 		return CreatePortable(ctx, domain, db, cfg, "actor", ap.Application, nil)
 	} else if err != nil {
-		return nil, [3]httpsig.Key{}, fmt.Errorf("failed to fetch application actor: %w", err)
+		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to fetch application actor: %w", err)
 	}
 
 	rsaPrivKey, err := x509.ParsePKCS1PrivateKey(rsaPrivKeyDer)
 	if err != nil {
-		return nil, [3]httpsig.Key{}, err
+		return nil, [4]httpsig.Key{}, err
 	}
 
 	mldsa44Priv, err := mldsa.NewPrivateKey(mldsa.MLDSA44(), mldsa44Seed)
 	if err != nil {
-		return nil, [3]httpsig.Key{}, err
+		return nil, [4]httpsig.Key{}, err
 	}
 
-	return &actor, [3]httpsig.Key{
+	return &actor, [4]httpsig.Key{
 		{ID: actor.PublicKey.ID, PrivateKey: rsaPrivKey},
 		{ID: actor.AssertionMethod[0].ID, PrivateKey: ed25519.NewKeyFromSeed(ed25519Seed)},
 		{ID: actor.AssertionMethod[1].ID, PrivateKey: mldsa44Priv},
