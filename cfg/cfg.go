@@ -447,7 +447,7 @@ func (c *Config) FillDefaults() {
 	}
 
 	if c.RFC9421Threshold <= 0 || c.RFC9421Threshold > 1 {
-		c.RFC9421Threshold = 0.95
+		c.RFC9421Threshold = 0.9
 	}
 
 	if c.MLDSA44Threshold <= 0 || c.MLDSA44Threshold > 1 {
