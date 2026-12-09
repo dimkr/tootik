@@ -38,7 +38,7 @@ import (
 )
 
 func generateRSAKey() (*rsa.PrivateKey, string, error) {
-	priv, err := rsa.GenerateKey(nil, 2048)
+	priv, err := rsa.GenerateKey(nil, 3072)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to generate key: %w", err)
 	}
