@@ -451,7 +451,7 @@ func (c *Config) FillDefaults() {
 	}
 
 	if c.MLDSA44Threshold <= 0 || c.MLDSA44Threshold > 1 {
-		c.MLDSA44Threshold = 0.998
+		c.MLDSA44Threshold = 0.98
 	}
 
 	if c.MaxGateways <= 0 {
