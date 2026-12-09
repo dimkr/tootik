@@ -131,6 +131,17 @@ func (l *Listener) tlsConfig() (*tls.Config, error) {
 			Cache:      data.Cache[Listener]{DB: l.DB},
 			HostPolicy: autocert.HostWhitelist(host),
 		}).TLSConfig()
+
+		getCertificate := config.GetCertificate
+		config.GetCertificate = func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+			// force [autocert.certKey.isRSA]
+			clone := *hello
+			clone.SignatureSchemes = nil
+			clone.SupportedCurves = nil
+			clone.CipherSuites = nil
+
+			return getCertificate(&clone)
+		}
 	}
 
 	config.MinVersion = tls.VersionTLS12
