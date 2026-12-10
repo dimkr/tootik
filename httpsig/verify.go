@@ -280,8 +280,8 @@ func (s *Signature) Verify(key crypto.PublicKey) error {
 		}
 
 	case *slhdsa.PublicKey:
-		if s.Alg != "" {
-			return errors.New("alg is not empty: " + s.Alg)
+		if s.Alg != "" && s.Alg != "slh-dsa-sha2-128s" {
+			return errors.New("alg is not SLH-DSA-SHA2-128s: " + s.Alg)
 		}
 
 		if !v.Verify(s.signature, danger.Bytes(s.s), nil) {

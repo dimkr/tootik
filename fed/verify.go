@@ -110,7 +110,7 @@ func (l *Listener) verifyRequestSignatureUsingKeyID(sig *httpsig.Signature) (str
 		}
 
 	case *slhdsa.PublicKey:
-		if sig.Alg != "" {
+		if sig.Alg != "" && sig.Alg != "slh-dsa-sha2-128s" {
 			return "", errNoKeyInKeyID
 		}
 

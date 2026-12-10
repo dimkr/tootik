@@ -360,7 +360,7 @@ func rfc9421Extract(
 		return nil, errors.New("invalid signature input: " + input)
 	}
 
-	if alg != "" && alg != "rsa-v1_5-sha256" && alg != "ed25519" && alg != "ml-dsa-44" {
+	if alg != "" && alg != "rsa-v1_5-sha256" && alg != "ed25519" && alg != "ml-dsa-44" && alg != "slh-dsa-sha2-128s" {
 		return nil, errors.New("unsupported alg: " + alg)
 	}
 

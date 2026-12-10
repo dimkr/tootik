@@ -42,6 +42,7 @@ tootik implements [draft-cavage-http-signatures](https://datatracker.ietf.org/do
 In addition, tootik partially implements [RFC9421](https://datatracker.ietf.org/doc/rfc9421/):
 * It supports `rsa-v1_5-sha256`, `ed25519` and [`ml-dsa-44`](https://c2sp.org/httpsig-pq@v1.0.0) signatures
 * If `alg` is specified, tootik validates the signature only if the key type matches `alg`
+* It also accepts SLH-DSA-SHA2-128s signatures, and expects `alg` to be omitted or `slh-dsa-sha2-128s`, because no `alg` value has been registered for this algorithm at the time of writing
 * It obeys `expires` if specified, but also validates `created` using `MaxRequestAge`
 * Incoming `POST` requests must have at least `("@method" "@target-uri" "content-type" "content-digest")`
 * All other incoming requests must have at least `("@method" "@target-uri")`
