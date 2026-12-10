@@ -64,7 +64,7 @@ func EncodeSLHDSASHA2128sPublicKey(key *slhdsa.PublicKey) string {
 	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0xa0, 0x24}, key.Bytes()...))
 }
 
-// DecodePrivateKey decodes a private key encoded by [EncodeEd25519PrivateKey] or [EncodeMLDSA44PrivateKey].
+// DecodePrivateKey decodes a private key encoded by [EncodeEd25519PrivateKey], [EncodeMLDSA44PrivateKey] or [EncodeSLHDSASHA2128sPrivateKey].
 func DecodePrivateKey(key string) (PrivateKey, error) {
 	if len(key) == 0 {
 		return nil, errors.New("empty key")
@@ -99,7 +99,7 @@ func DecodePrivateKey(key string) (PrivateKey, error) {
 	}
 }
 
-// DecodePublicKey decodes a public key encoded by [EncodeEd25519PublicKey] or [EncodeMLDSA44PublicKey].
+// DecodePublicKey decodes a public key encoded by [EncodeEd25519PublicKey], [EncodeMLDSA44PublicKey] or [EncodeSLHDSASHA2128sPublicKey].
 func DecodePublicKey(key string) (crypto.PublicKey, error) {
 	if len(key) == 0 {
 		return nil, errors.New("key is empty")
