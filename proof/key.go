@@ -27,9 +27,14 @@ import (
 	"github.com/dimkr/tootik/httpsig"
 )
 
+const (
+	didKeyRegexPrefix = `\bdid:key:`
+	didKeyRegexSuffix = `(?:[\/#?]|$)`
+)
+
 var (
-	slhdsasha2128sDIDRegex = regexp.MustCompile(`\bdid:key:` + ap.SLHDSASHA2128PubBase64 + `(?:[\/#?]|$)`)
-	mldsa44DIDRegex        = regexp.MustCompile(`\bdid:key:` + ap.MLDSA44PubBase64 + `(?:[\/#?]|$)`)
+	slhdsasha2128sDIDRegex = regexp.MustCompile(didKeyRegexPrefix + ap.SLHDSASHA2128PubBase64 + didKeyRegexSuffix)
+	mldsa44DIDRegex        = regexp.MustCompile(didKeyRegexPrefix + ap.MLDSA44PubBase64 + didKeyRegexSuffix)
 )
 
 // SigningKey the key that should be used to create proofs on behalf of actor.
