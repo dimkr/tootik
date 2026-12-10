@@ -161,7 +161,6 @@ func Add(key httpsig.Key, now time.Time, raw []byte) ([]byte, error) {
 	}
 
 	m["proof"] = proof
-
 	return json.Marshal(m)
 }
 
