@@ -31,7 +31,7 @@ const (
 	// MLDSA44PubBase64 matches a base64url-encoded ML-DSA-44 public key.
 	MLDSA44PubBase64 = `ukC[A-Za-z0-9_-]{1000}[A-Za-z0-9_-]{750}`
 
-	SLHDSASHA2128PubBase64 = `uoC[A-Za-z0-9_-]{1000}[A-Za-z0-9_-]{44}`
+	SLHDSASHA2128PubBase64 = `uoC[A-Za-z0-9_-]{44}`
 
 	// PortableActorPubPattern matches public keys in portable actor did:key DIDs.
 	PortableActorPubPattern = ed25519PubBase58 + `|` + MLDSA44PubBase64

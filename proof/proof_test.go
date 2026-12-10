@@ -158,12 +158,12 @@ func TestProof_VerifySLHDSA(t *testing.T) {
 		t.Fatalf("Failed to unmarshal activity: %v", err)
 	}
 
-	pubBytes, err := base64.RawURLEncoding.DecodeString("INKVf8moX85R6JlvEIQk6Yp0uhjOB-Pn21k9wfPLpWw")
+	pubBytes, err := base64.RawURLEncoding.DecodeString("oCRINKVf8moX85R6JlvEIQk6Yp0uhjOB-Pn21k9wfPLpWw")
 	if err != nil {
 		t.Fatalf("Failed to decode public key: %v", err)
 	}
 
-	pub, err := slhdsa.NewPublicKey(slhdsa.SHA2_128s, pubBytes)
+	pub, err := slhdsa.NewPublicKey(slhdsa.SHA2_128s, pubBytes[2:])
 	if err != nil {
 		t.Fatalf("Failed to decode key: %v", err)
 	}
