@@ -29,6 +29,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/KarpelesLab/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/danger"
 	"github.com/dimkr/tootik/data"
@@ -105,6 +106,11 @@ func (l *Listener) verifyRequestSignatureUsingKeyID(sig *httpsig.Signature) (str
 
 	case *mldsa.PublicKey:
 		if sig.Alg != "" && sig.Alg != "ml-dsa-44" {
+			return "", errNoKeyInKeyID
+		}
+
+	case *slhdsa.PublicKey:
+		if sig.Alg != "" {
 			return "", errNoKeyInKeyID
 		}
 

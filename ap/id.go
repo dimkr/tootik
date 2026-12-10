@@ -35,7 +35,7 @@ const (
 	SLHDSASHA2128PubBase64 = `uoC[A-Za-z0-9_-]{44}`
 
 	// PortableActorPubPattern matches public keys in portable actor did:key DIDs.
-	PortableActorPubPattern = ed25519PubBase58 + `|` + MLDSA44PubBase64
+	PortableActorPubPattern = ed25519PubBase58 + `|` + MLDSA44PubBase64 + `|` + SLHDSASHA2128PubBase64
 )
 
 var (

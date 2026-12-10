@@ -31,6 +31,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/KarpelesLab/slhdsa"
 	"github.com/dimkr/tootik/danger"
 )
 
@@ -276,6 +277,15 @@ func (s *Signature) Verify(key crypto.PublicKey) error {
 
 		if err := mldsa.Verify(v, danger.Bytes(s.s), s.signature, nil); err != nil {
 			return fmt.Errorf("invalid ML-DSA-44 signature: %w", err)
+		}
+
+	case *slhdsa.PublicKey:
+		if s.Alg != "" {
+			return errors.New("alg is not empty: " + s.Alg)
+		}
+
+		if !v.Verify(s.signature, danger.Bytes(s.s), nil) {
+			return errors.New("invalid SLH-DSA-SHA2-128s signature")
 		}
 
 	default:

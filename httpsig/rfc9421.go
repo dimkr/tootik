@@ -34,6 +34,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/KarpelesLab/slhdsa"
 	"github.com/dimkr/tootik/danger"
 	"github.com/dimkr/tootik/data"
 )
@@ -220,6 +221,9 @@ func SignRFC9421(
 		sig = ed25519.Sign(v, danger.Bytes(s))
 
 	case *mldsa.PrivateKey:
+		sig, err = v.Sign(nil, danger.Bytes(s), nil)
+
+	case *slhdsa.PrivateKey:
 		sig, err = v.Sign(nil, danger.Bytes(s), nil)
 
 	default:

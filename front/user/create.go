@@ -181,52 +181,56 @@ func CreatePortableWithKey(
 	var (
 		err error
 
-		ed25519Priv ed25519.PrivateKey
-		ed25519Pub  ed25519.PublicKey
+		ed25519Priv   ed25519.PrivateKey
+		ed25519Pub    ed25519.PublicKey
+		mldsa44Priv   *mldsa.PrivateKey
+		slhdsa128Priv *slhdsa.PrivateKey
 
-		mldsa44Priv *mldsa.PrivateKey
-
-		ed25519PubMultibase, mldsa44PubMultibase, didKeyMultibase string
+		didKeyMultibase string
 	)
 
 	switch v := priv.(type) {
 	case ed25519.PrivateKey:
-		mldsa44Priv, err = mldsa.GenerateKey(mldsa.MLDSA44())
-		if err != nil {
-			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate ML-DSA-44 key pair: %w", err)
-		}
-
 		ed25519Priv = v
 		ed25519Pub = v.Public().(ed25519.PublicKey)
-
-		ed25519PubMultibase = data.EncodeEd25519PublicKey(ed25519Pub)
-		mldsa44PubMultibase = data.EncodeMLDSA44PublicKey(mldsa44Priv.PublicKey())
-		didKeyMultibase = ed25519PubMultibase
+		didKeyMultibase = data.EncodeEd25519PublicKey(ed25519Pub)
 
 	case *mldsa.PrivateKey:
-		ed25519Pub, ed25519Priv, err = ed25519.GenerateKey(nil)
-		if err != nil {
-			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate Ed25519 key pair: %w", err)
-		}
-
 		mldsa44Priv = v
+		didKeyMultibase = data.EncodeMLDSA44PublicKey(v.PublicKey())
 
-		mldsa44PubMultibase = data.EncodeMLDSA44PublicKey(mldsa44Priv.PublicKey())
-		ed25519PubMultibase = data.EncodeEd25519PublicKey(ed25519Pub)
-		didKeyMultibase = mldsa44PubMultibase
+	case *slhdsa.PrivateKey:
+		slhdsa128Priv = v
+		didKeyMultibase = data.EncodeSLHDSASHA2128sPublicKey(&v.PublicKey)
 
 	default:
 		return nil, [4]httpsig.Key{}, fmt.Errorf("unsupported key type: %T", priv)
 	}
 
+	if ed25519Priv == nil {
+		ed25519Pub, ed25519Priv, err = ed25519.GenerateKey(nil)
+		if err != nil {
+			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate Ed25519 key pair: %w", err)
+		}
+	}
+
+	if mldsa44Priv == nil {
+		mldsa44Priv, err = mldsa.GenerateKey(mldsa.MLDSA44())
+		if err != nil {
+			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate ML-DSA-44 key pair: %w", err)
+		}
+	}
+
+	if slhdsa128Priv == nil {
+		slhdsa128Priv, err = slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+		if err != nil {
+			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate SLH-DSA key pair: %w", err)
+		}
+	}
+
 	rsaPriv, rsaPubPem, err := generateRSAKey()
 	if err != nil {
 		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate RSA key pair: %w", err)
-	}
-
-	slhdsa128Priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
-	if err != nil {
-		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate SLH-DSA key pair: %w", err)
 	}
 
 	id := fmt.Sprintf("https://%s/.well-known/apgateway/did:key:%s/actor", domain, didKeyMultibase)
@@ -260,13 +264,13 @@ func CreatePortableWithKey(
 				ID:                 id + "#ed25519-key",
 				Type:               "Multikey",
 				Controller:         id,
-				PublicKeyMultibase: ed25519PubMultibase,
+				PublicKeyMultibase: data.EncodeEd25519PublicKey(ed25519Pub),
 			},
 			{
 				ID:                 id + "#ml-dsa-44-key",
 				Type:               "Multikey",
 				Controller:         id,
-				PublicKeyMultibase: mldsa44PubMultibase,
+				PublicKeyMultibase: data.EncodeMLDSA44PublicKey(mldsa44Priv.PublicKey()),
 			},
 			{
 				ID:                 id + "#slh-dsa-128-key",
