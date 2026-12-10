@@ -44,11 +44,11 @@ func SigningKey(id string, keys [4]httpsig.Key) httpsig.Key {
 }
 
 // SigningSeed the key that should be used to create proofs on behalf of actor.
-func SigningSeed(actor *ap.Actor, ed25519Seed, mldsa44Seed, shldssasha2128sKey []byte) httpsig.Key {
+func SigningSeed(actor *ap.Actor, ed25519Seed, mldsa44Seed, slhdsa128PrivKey []byte) httpsig.Key {
 	if slhdsasha2128sDIDRegex.MatchString(actor.ID) {
-		if priv, err := slhdsa.NewPrivateKey(slhdsa.SHA2_128s, shldssasha2128sKey); err == nil {
+		if priv, err := slhdsa.NewPrivateKey(slhdsa.SHA2_128s, slhdsa128PrivKey); err == nil {
 			return httpsig.Key{
-				ID:         actor.AssertionMethod[1].ID,
+				ID:         actor.AssertionMethod[2].ID,
 				PrivateKey: priv,
 			}
 		}

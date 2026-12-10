@@ -3,6 +3,7 @@ module github.com/dimkr/tootik
 go 1.27.5
 
 require (
+	github.com/KarpelesLab/slhdsa v0.2.0
 	github.com/btcsuite/btcutil v1.0.2
 	github.com/creack/pty v1.1.24
 	github.com/dimkr/slopline v0.0.0-20260327144222-f21b275f569f
@@ -20,7 +21,6 @@ require (
 )
 
 require (
-	github.com/KarpelesLab/slhdsa v0.2.0 // indirect
 	github.com/ajstarks/svgo v0.0.0-20211024235047-1546f124cd8b // indirect
 	github.com/alecthomas/kong v1.12.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect

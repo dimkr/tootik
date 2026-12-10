@@ -41,6 +41,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/KarpelesLab/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/cfg"
 	"github.com/dimkr/tootik/danger"
@@ -76,10 +77,10 @@ func (gl *Listener) getUser(ctx context.Context, tlsConn *tls.Conn, cfg *cfg.Con
 
 	certHash := fmt.Sprintf("%X", sha256.Sum256(clientCert.Raw))
 
-	var rsaPrivKeyDer, ed25519Seed, mldsa44Seed, slhdsasha2128sPrivKey []byte
+	var rsaPrivKeyDer, ed25519Seed, mldsa44Seed, slhdsa128PrivKey []byte
 	var actor ap.Actor
 	var approved int
-	if err := gl.DB.QueryRowContext(ctx, `select json(persons.actor), persons.rsaprivkey, persons.ed25519seed, persons.mldsa44seed, persons.slhdsa128privkey, certificates.approved from certificates join persons on persons.actor->>'$.preferredUsername' = certificates.user where persons.host = ? and certificates.hash = ? and certificates.expires > unixepoch()`, gl.Domain, certHash).Scan(&actor, &rsaPrivKeyDer, &ed25519Seed, &mldsa44Seed, &slhdsasha2128sPrivKey, &approved); err != nil && errors.Is(err, sql.ErrNoRows) {
+	if err := gl.DB.QueryRowContext(ctx, `select json(persons.actor), persons.rsaprivkey, persons.ed25519seed, persons.mldsa44seed, persons.slhdsa128privkey, certificates.approved from certificates join persons on persons.actor->>'$.preferredUsername' = certificates.user where persons.host = ? and certificates.hash = ? and certificates.expires > unixepoch()`, gl.Domain, certHash).Scan(&actor, &rsaPrivKeyDer, &ed25519Seed, &mldsa44Seed, &slhdsa128PrivKey, &approved); err != nil && errors.Is(err, sql.ErrNoRows) {
 		if cfg.RequireInvitation {
 			var accepted int
 			if err := gl.DB.QueryRowContext(ctx, `select exists (select 1 from invites where certhash = ?)`, certHash).Scan(&accepted); err != nil {
@@ -108,12 +109,17 @@ func (gl *Listener) getUser(ctx context.Context, tlsConn *tls.Conn, cfg *cfg.Con
 		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to parse ML-DSA-44 private key for %s: %w", certHash, err)
 	}
 
+	slhdsa128Priv, err := slhdsa.NewPrivateKey(slhdsa.SHA2_128s, slhdsa128PrivKey)
+	if err != nil {
+		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to parse SLH-DSA-128 private key for %s: %w", certHash, err)
+	}
+
 	slog.Debug("Found existing user", "hash", certHash, "user", actor.ID)
 	return &actor, [4]httpsig.Key{
 		{ID: actor.PublicKey.ID, PrivateKey: rsaPrivKey},
 		{ID: actor.AssertionMethod[0].ID, PrivateKey: ed25519.NewKeyFromSeed(ed25519Seed)},
 		{ID: actor.AssertionMethod[1].ID, PrivateKey: mldsa44Priv},
-		{ID: actor.AssertionMethod[2].ID, PrivateKey: slhdsasha2128sPrivKey},
+		{ID: actor.AssertionMethod[2].ID, PrivateKey: slhdsa128Priv},
 	}, nil
 }
 

@@ -33,6 +33,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/KarpelesLab/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/cfg"
 	"github.com/dimkr/tootik/danger"
@@ -92,11 +93,11 @@ func (q *Queue) ProcessBatch(ctx context.Context) (int, error) {
 	slog.Debug("Polling delivery queue")
 
 	rows, err := dbx.QueryCollectCountIgnore[struct {
-		DeliveryAttempts                        int
-		Activity                                ap.Activity
-		RawActivity                             string
-		Actor                                   ap.Actor
-		RsaPrivKeyDer, Ed25519Seed, MLDSA44Seed []byte
+		DeliveryAttempts                                          int
+		Activity                                                  ap.Activity
+		RawActivity                                               string
+		Actor                                                     ap.Actor
+		RsaPrivKeyDer, Ed25519Seed, MLDSA44Seed, SLHDSA128PrivKey []byte
 	}](
 		ctx,
 		q.DB,
@@ -105,7 +106,7 @@ func (q *Queue) ProcessBatch(ctx context.Context) (int, error) {
 			slog.Error("Failed to fetch post to deliver", "error", err)
 			return true
 		},
-		`select outbox.attempts, json(outbox.activity) as x, json(outbox.activity) as y, json(persons.actor), persons.rsaprivkey, persons.ed25519seed, persons.mldsa44seed from
+		`select outbox.attempts, json(outbox.activity) as x, json(outbox.activity) as y, json(persons.actor), persons.rsaprivkey, persons.ed25519seed, persons.mldsa44seed, persons.slhdsa128privkey from
 		outbox
 		join persons
 		on
@@ -182,10 +183,17 @@ func (q *Queue) ProcessBatch(ctx context.Context) (int, error) {
 			continue
 		}
 
+		slhdsa128Priv, err := slhdsa.NewPrivateKey(slhdsa.SHA2_128s, row.SLHDSA128PrivKey)
+		if err != nil {
+			slog.Error("Failed to parse SLH-DSA-128 private key", "error", err)
+			continue
+		}
+
 		keys := [4]httpsig.Key{
 			{ID: row.Actor.PublicKey.ID, PrivateKey: rsaPrivKey},
 			{ID: row.Actor.AssertionMethod[0].ID, PrivateKey: ed25519.NewKeyFromSeed(row.Ed25519Seed)},
 			{ID: row.Actor.AssertionMethod[1].ID, PrivateKey: mldsa44Priv},
+			{ID: row.Actor.AssertionMethod[2].ID, PrivateKey: slhdsa128Priv},
 		}
 
 		if _, err := q.DB.ExecContext(

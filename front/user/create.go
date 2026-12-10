@@ -224,7 +224,7 @@ func CreatePortableWithKey(
 		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate RSA key pair: %w", err)
 	}
 
-	slhds128Priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	slhdsa128Priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
 	if err != nil {
 		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate SLH-DSA key pair: %w", err)
 	}
@@ -272,7 +272,7 @@ func CreatePortableWithKey(
 				ID:                 id + "#slh-dsa-128-key",
 				Type:               "Multikey",
 				Controller:         id,
-				PublicKeyMultibase: data.EncodeSLHDSASHA2128sPublicKey(&slhds128Priv.PublicKey),
+				PublicKeyMultibase: data.EncodeSLHDSASHA2128sPublicKey(&slhdsa128Priv.PublicKey),
 			},
 		},
 	}
@@ -298,10 +298,10 @@ func CreatePortableWithKey(
 		{ID: actor.PublicKey.ID, PrivateKey: rsaPriv},
 		{ID: actor.AssertionMethod[0].ID, PrivateKey: ed25519Priv},
 		{ID: actor.AssertionMethod[1].ID, PrivateKey: mldsa44Priv},
-		{ID: actor.AssertionMethod[2].ID, PrivateKey: slhds128Priv},
+		{ID: actor.AssertionMethod[2].ID, PrivateKey: slhdsa128Priv},
 	}
 
-	if err := insertActor(ctx, &actor, rsaPriv, ed25519Priv, mldsa44Priv, slhds128Priv, keys, cert, db, cfg); err != nil {
+	if err := insertActor(ctx, &actor, rsaPriv, ed25519Priv, mldsa44Priv, slhdsa128Priv, keys, cert, db, cfg); err != nil {
 		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to insert %s: %w", id, err)
 	}
 
