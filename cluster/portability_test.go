@@ -27,7 +27,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/KarpelesLab/slhdsa"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/data"
 	"github.com/dimkr/tootik/front/text/gmi"
@@ -2105,13 +2105,13 @@ func TestCluster_ClientSideSigningFollowersWrongCollection(t *testing.T) {
 func TestCluster_SLHDSA128ClientSideSigningInboxHappyFlow(t *testing.T) {
 	cluster := NewCluster(t, "a.localdomain", "b.localdomain", "c.localdomain")
 
-	priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	pub, priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
 	if err != nil {
 		t.Fatalf("Failed to generate key: %v", err)
 	}
 	registerPortable := "/users/register?" + data.EncodeSLHDSASHA2128sPrivateKey(priv)
 
-	did := "did:key:" + data.EncodeSLHDSASHA2128sPublicKey(&priv.PublicKey)
+	did := "did:key:" + data.EncodeSLHDSASHA2128sPublicKey(pub)
 
 	alice := cluster["a.localdomain"].Handle(aliceKeypair, registerPortable).OK()
 	bob := cluster["b.localdomain"].Register(bobKeypair).OK()
@@ -2192,13 +2192,13 @@ func TestCluster_SLHDSA128ClientSideSigningInboxHappyFlow(t *testing.T) {
 func TestCluster_SLHDSA128InboxFetchHappyFlow(t *testing.T) {
 	cluster := NewCluster(t, "a.localdomain", "b.localdomain")
 
-	priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	pub, priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
 	if err != nil {
 		t.Fatalf("Failed to generate key: %v", err)
 	}
 	registerPortable := "/users/register?" + data.EncodeSLHDSASHA2128sPrivateKey(priv)
 
-	did := "did:key:" + data.EncodeSLHDSASHA2128sPublicKey(&priv.PublicKey)
+	did := "did:key:" + data.EncodeSLHDSASHA2128sPublicKey(pub)
 
 	alice := cluster["a.localdomain"].Handle(aliceKeypair, registerPortable).OK()
 	bob := cluster["b.localdomain"].Register(bobKeypair).OK()
@@ -2294,13 +2294,13 @@ func TestCluster_SLHDSA128InboxFetchHappyFlow(t *testing.T) {
 func TestCluster_SLHDSA128OutboxImport(t *testing.T) {
 	cluster := NewCluster(t, "a.localdomain", "b.localdomain")
 
-	priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	pub, priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
 	if err != nil {
 		t.Fatalf("Failed to generate key: %v", err)
 	}
 	registerPortable := "/users/register?" + data.EncodeSLHDSASHA2128sPrivateKey(priv)
 
-	did := "did:key:" + data.EncodeSLHDSASHA2128sPublicKey(&priv.PublicKey)
+	did := "did:key:" + data.EncodeSLHDSASHA2128sPublicKey(pub)
 
 	alice := cluster["a.localdomain"].Handle(aliceKeypair, registerPortable).OK()
 	bob := cluster["b.localdomain"].Handle(bobKeypair, registerPortable).OK()
@@ -2423,8 +2423,8 @@ func TestCluster_SLHDSA128OutboxImport(t *testing.T) {
 func TestCluster_SLHDSA128ClientSideSigningFollowersHappyFlow(t *testing.T) {
 	cluster := NewCluster(t, "a.localdomain", "b.localdomain", "c.localdomain")
 
-	alicePriv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
-	aliceDID := "did:key:" + data.EncodeSLHDSASHA2128sPublicKey(&alicePriv.PublicKey)
+	alicePub, alicePriv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	aliceDID := "did:key:" + data.EncodeSLHDSASHA2128sPublicKey(alicePub)
 	alice := cluster["a.localdomain"].Handle(aliceKeypair, "/users/register?"+data.EncodeSLHDSASHA2128sPrivateKey(alicePriv)).OK()
 
 	bobPub, bobPriv, err := ed25519.GenerateKey(nil)

@@ -25,7 +25,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KarpelesLab/slhdsa"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/data"
 	"github.com/dimkr/tootik/front/text"
@@ -51,7 +51,7 @@ func (h *Handler) portability(w text.Writer, r *Request, args ...string) {
 		algo, priv = "Ed25519", data.EncodeEd25519PrivateKey(v)
 	case *mldsa.PrivateKey:
 		algo, priv = "ML-DSA-44", data.EncodeMLDSA44PrivateKey(v)
-	case *slhdsa.PrivateKey:
+	case slhdsa.PrivateKey:
 		algo, priv = "SLH-DSA-SHA2-128s", data.EncodeSLHDSASHA2128sPrivateKey(v)
 	default:
 		r.Log.Warn("Account has no exportable private key", "user", r.User.ID)

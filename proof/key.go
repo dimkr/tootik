@@ -22,7 +22,7 @@ import (
 
 	"crypto/mldsa"
 
-	"github.com/KarpelesLab/slhdsa"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/httpsig"
 )
@@ -51,7 +51,8 @@ func SigningKey(id string, keys [4]httpsig.Key) httpsig.Key {
 // SigningSeed the key that should be used to create proofs on behalf of actor.
 func SigningSeed(actor *ap.Actor, ed25519Seed, mldsa44Seed, slhdsa128PrivKey []byte) httpsig.Key {
 	if slhdsasha2128sDIDRegex.MatchString(actor.ID) {
-		if priv, err := slhdsa.NewPrivateKey(slhdsa.SHA2_128s, slhdsa128PrivKey); err == nil {
+		priv := slhdsa.PrivateKey{ID: slhdsa.SHA2_128s}
+		if err := priv.UnmarshalBinary(slhdsa128PrivKey); err == nil {
 			return httpsig.Key{
 				ID:         actor.AssertionMethod[2].ID,
 				PrivateKey: priv,

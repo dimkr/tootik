@@ -41,7 +41,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/KarpelesLab/slhdsa"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/cfg"
 	"github.com/dimkr/tootik/danger"
@@ -109,8 +109,8 @@ func (gl *Listener) getUser(ctx context.Context, tlsConn *tls.Conn, cfg *cfg.Con
 		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to parse ML-DSA-44 private key for %s: %w", certHash, err)
 	}
 
-	slhdsa128Priv, err := slhdsa.NewPrivateKey(slhdsa.SHA2_128s, slhdsa128PrivKey)
-	if err != nil {
+	slhdsa128Priv := slhdsa.PrivateKey{ID: slhdsa.SHA2_128s}
+	if err := slhdsa128Priv.UnmarshalBinary(slhdsa128PrivKey); err != nil {
 		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to parse SLH-DSA-128 private key for %s: %w", certHash, err)
 	}
 

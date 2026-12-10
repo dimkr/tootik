@@ -32,8 +32,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/KarpelesLab/slhdsa"
 	"github.com/btcsuite/btcutil/base58"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/httpsig"
 	"github.com/gowebpki/jcs"
@@ -104,7 +104,7 @@ func create(key httpsig.Key, now time.Time, doc, context any) (ap.Proof, error) 
 	case *mldsa.PrivateKey:
 		proof.CryptoSuite = "mldsa44-jcs-2024"
 
-	case *slhdsa.PrivateKey:
+	case slhdsa.PrivateKey:
 		proof.CryptoSuite = "slhdsa128-jcs-2024"
 
 	default:
@@ -136,7 +136,7 @@ func create(key httpsig.Key, now time.Time, doc, context any) (ap.Proof, error) 
 
 		proof.Value = "u" + base64.RawURLEncoding.EncodeToString(sig)
 
-	case *slhdsa.PrivateKey:
+	case slhdsa.PrivateKey:
 		sig, err := v.Sign(nil, append(cfgHash[:], docHash[:]...), nil)
 		if err != nil {
 			return ap.Proof{}, err
@@ -256,7 +256,7 @@ func Verify(key crypto.PublicKey, proof ap.Proof, context any, raw []byte) error
 			return errors.New("invalid value: " + proof.Value)
 		}
 
-		slhKey, ok := key.(*slhdsa.PublicKey)
+		slhKey, ok := key.(slhdsa.PublicKey)
 		if !ok {
 			return fmt.Errorf("wrong key type: %T", key)
 		}
@@ -266,7 +266,7 @@ func Verify(key crypto.PublicKey, proof ap.Proof, context any, raw []byte) error
 			return fmt.Errorf("failed to decode proof: %w", err)
 		}
 
-		if !slhKey.Verify(sig, append(cfgHash[:], docHash[:]...), nil) {
+		if !slhdsa.Verify(&slhKey, slhdsa.NewMessage(append(cfgHash[:], docHash[:]...)), sig, nil) {
 			return errors.New("proof verification failed")
 		}
 	}

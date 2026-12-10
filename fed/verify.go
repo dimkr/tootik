@@ -29,7 +29,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KarpelesLab/slhdsa"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/danger"
 	"github.com/dimkr/tootik/data"
@@ -109,7 +109,7 @@ func (l *Listener) verifyRequestSignatureUsingKeyID(sig *httpsig.Signature) (str
 			return "", errNoKeyInKeyID
 		}
 
-	case *slhdsa.PublicKey:
+	case slhdsa.PublicKey:
 		if sig.Alg != "" && sig.Alg != "slh-dsa-sha2-128s" {
 			return "", errNoKeyInKeyID
 		}

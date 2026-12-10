@@ -29,7 +29,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/KarpelesLab/slhdsa"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/cfg"
 	"github.com/dimkr/tootik/data"
@@ -69,7 +69,7 @@ func insertActor(
 	rsaPriv *rsa.PrivateKey,
 	ed25519Priv ed25519.PrivateKey,
 	mldsa44Priv *mldsa.PrivateKey,
-	slhdsa128Priv *slhdsa.PrivateKey,
+	slhdsa128Priv slhdsa.PrivateKey,
 	keys [4]httpsig.Key,
 	cert *x509.Certificate,
 	db *sql.DB,
@@ -80,6 +80,11 @@ func insertActor(
 		if actor.Proof, err = proof.Create(proof.SigningKey(actor.ID, keys), actor); err != nil {
 			return err
 		}
+	}
+
+	slhdsa128PrivBytes, err := slhdsa128Priv.MarshalBinary()
+	if err != nil {
+		return err
 	}
 
 	tx, err := db.BeginTx(ctx, nil)
@@ -97,7 +102,7 @@ func insertActor(
 		x509.MarshalPKCS1PrivateKey(rsaPriv),
 		ed25519Priv.Seed(),
 		mldsa44Priv.Bytes(),
-		slhdsa128Priv.Bytes(),
+		slhdsa128PrivBytes,
 	); err != nil {
 		return err
 	}
@@ -184,7 +189,8 @@ func CreatePortableWithKey(
 		ed25519Priv   ed25519.PrivateKey
 		ed25519Pub    ed25519.PublicKey
 		mldsa44Priv   *mldsa.PrivateKey
-		slhdsa128Priv *slhdsa.PrivateKey
+		slhdsa128Priv slhdsa.PrivateKey
+		slhdsa128Pub  slhdsa.PublicKey
 
 		didKeyMultibase string
 	)
@@ -199,9 +205,10 @@ func CreatePortableWithKey(
 		mldsa44Priv = v
 		didKeyMultibase = data.EncodeMLDSA44PublicKey(v.PublicKey())
 
-	case *slhdsa.PrivateKey:
+	case slhdsa.PrivateKey:
 		slhdsa128Priv = v
-		didKeyMultibase = data.EncodeSLHDSASHA2128sPublicKey(&v.PublicKey)
+		slhdsa128Pub = v.PublicKey()
+		didKeyMultibase = data.EncodeSLHDSASHA2128sPublicKey(slhdsa128Pub)
 
 	default:
 		return nil, [4]httpsig.Key{}, fmt.Errorf("unsupported key type: %T", priv)
@@ -221,8 +228,8 @@ func CreatePortableWithKey(
 		}
 	}
 
-	if slhdsa128Priv == nil {
-		slhdsa128Priv, err = slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	if !slhdsa128Priv.ID.IsValid() {
+		slhdsa128Pub, slhdsa128Priv, err = slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
 		if err != nil {
 			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate SLH-DSA key pair: %w", err)
 		}
@@ -276,7 +283,7 @@ func CreatePortableWithKey(
 				ID:                 id + "#slh-dsa-128-key",
 				Type:               "Multikey",
 				Controller:         id,
-				PublicKeyMultibase: data.EncodeSLHDSASHA2128sPublicKey(&slhdsa128Priv.PublicKey),
+				PublicKeyMultibase: data.EncodeSLHDSASHA2128sPublicKey(slhdsa128Pub),
 			},
 		},
 	}
@@ -333,7 +340,7 @@ func Create(ctx context.Context, domain string, db *sql.DB, cfg *cfg.Config, nam
 		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate ML-DSA-44 key pair: %w", err)
 	}
 
-	slhdsa128Priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	slhdsa128Pub, slhdsa128Priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
 	if err != nil {
 		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate SLH-DSA key pair: %w", err)
 	}
@@ -383,7 +390,7 @@ func Create(ctx context.Context, domain string, db *sql.DB, cfg *cfg.Config, nam
 				ID:                 fmt.Sprintf("https://%s/user/%s#slh-dsa-128-key", domain, name),
 				Type:               "Multikey",
 				Controller:         id,
-				PublicKeyMultibase: data.EncodeSLHDSASHA2128sPublicKey(&slhdsa128Priv.PublicKey),
+				PublicKeyMultibase: data.EncodeSLHDSASHA2128sPublicKey(slhdsa128Pub),
 			},
 		},
 		ManuallyApprovesFollowers: false,

@@ -33,7 +33,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/KarpelesLab/slhdsa"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/cfg"
 	"github.com/dimkr/tootik/danger"
@@ -183,8 +183,8 @@ func (q *Queue) ProcessBatch(ctx context.Context) (int, error) {
 			continue
 		}
 
-		slhdsa128Priv, err := slhdsa.NewPrivateKey(slhdsa.SHA2_128s, row.SLHDSA128PrivKey)
-		if err != nil {
+		slhdsa128Priv := slhdsa.PrivateKey{ID: slhdsa.SHA2_128s}
+		if err := slhdsa128Priv.UnmarshalBinary(row.SLHDSA128PrivKey); err != nil {
 			slog.Error("Failed to parse SLH-DSA-128 private key", "error", err)
 			continue
 		}

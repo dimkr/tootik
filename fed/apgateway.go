@@ -31,7 +31,7 @@ import (
 	"regexp"
 	"strconv"
 
-	"github.com/KarpelesLab/slhdsa"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/danger"
 	"github.com/dimkr/tootik/data"
@@ -70,8 +70,8 @@ func (l *Listener) handleApGatewayInboxPost(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	slhdsa128Priv, err := slhdsa.NewPrivateKey(slhdsa.SHA2_128s, slhdsa128PrivKey)
-	if err != nil {
+	slhdsa128Priv := slhdsa.PrivateKey{ID: slhdsa.SHA2_128s}
+	if err := slhdsa128Priv.UnmarshalBinary(slhdsa128PrivKey); err != nil {
 		slog.Warn("Failed to parse SLH-DSA-128 private key", "actor", actor.ID, "error", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return

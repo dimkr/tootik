@@ -25,7 +25,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/KarpelesLab/slhdsa"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/cfg"
 	"github.com/dimkr/tootik/httpsig"
@@ -62,8 +62,8 @@ func CreateApplicationActor(ctx context.Context, domain string, db *sql.DB, cfg 
 		return nil, [4]httpsig.Key{}, err
 	}
 
-	slhdsa128Priv, err := slhdsa.NewPrivateKey(slhdsa.SHA2_128s, slhdsa128PrivKey)
-	if err != nil {
+	slhdsa128Priv := slhdsa.PrivateKey{ID: slhdsa.SHA2_128s}
+	if err := slhdsa128Priv.UnmarshalBinary(slhdsa128PrivKey); err != nil {
 		return nil, [4]httpsig.Key{}, err
 	}
 

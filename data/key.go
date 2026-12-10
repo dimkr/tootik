@@ -24,8 +24,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/KarpelesLab/slhdsa"
 	"github.com/btcsuite/btcutil/base58"
+	"github.com/cloudflare/circl/sign/slhdsa"
 )
 
 type PrivateKey interface {
@@ -55,13 +55,27 @@ func EncodeMLDSA44PublicKey(key *mldsa.PublicKey) string {
 }
 
 // EncodeSLHDSASHA2128sPrivateKey encodes a SLH-DSA-SHA2-128s private key.
-func EncodeSLHDSASHA2128sPrivateKey(key *slhdsa.PrivateKey) string {
-	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0x9d, 0x26}, key.Bytes()...))
+//
+// circl's MarshalBinary returns an error, but it cannot fail for a valid key, because it only appends fixed-size fields.
+func EncodeSLHDSASHA2128sPrivateKey(key slhdsa.PrivateKey) string {
+	b, err := key.MarshalBinary()
+	if err != nil {
+		panic(err)
+	}
+
+	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0x9d, 0x26}, b...))
 }
 
 // EncodeSLHDSASHA2128sPublicKey encodes a SLH-DSA-SHA2-128s public key.
-func EncodeSLHDSASHA2128sPublicKey(key *slhdsa.PublicKey) string {
-	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0xa0, 0x24}, key.Bytes()...))
+//
+// circl's MarshalBinary returns an error, but it cannot fail for a valid key, because it only appends fixed-size fields.
+func EncodeSLHDSASHA2128sPublicKey(key slhdsa.PublicKey) string {
+	b, err := key.MarshalBinary()
+	if err != nil {
+		panic(err)
+	}
+
+	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0xa0, 0x24}, b...))
 }
 
 // DecodePrivateKey decodes a private key encoded by [EncodeEd25519PrivateKey], [EncodeMLDSA44PrivateKey] or [EncodeSLHDSASHA2128sPrivateKey].
@@ -90,8 +104,13 @@ func DecodePrivateKey(key string) (PrivateKey, error) {
 		return ed25519.NewKeyFromSeed(rawKey[2:]), nil
 	} else if len(rawKey) == 2+mldsa.PrivateKeySize && rawKey[0] == 0x9a && rawKey[1] == 0x26 {
 		return mldsa.NewPrivateKey(mldsa.MLDSA44(), rawKey[2:])
-	} else if len(rawKey) == 2+slhdsa.SHA2_128s.PrivateKeySize() && rawKey[0] == 0x9d && rawKey[1] == 0x26 {
-		return slhdsa.NewPrivateKey(slhdsa.SHA2_128s, rawKey[2:])
+	} else if len(rawKey) == 2+slhdsa.SHA2_128s.Scheme().PrivateKeySize() && rawKey[0] == 0x9d && rawKey[1] == 0x26 {
+		priv := slhdsa.PrivateKey{ID: slhdsa.SHA2_128s}
+		if err := priv.UnmarshalBinary(rawKey[2:]); err != nil {
+			return nil, err
+		}
+
+		return priv, nil
 	} else if len(rawKey) >= 2 {
 		return nil, fmt.Errorf("invalid key prefix: %02x%02x", rawKey[0], rawKey[1])
 	} else {
@@ -125,8 +144,13 @@ func DecodePublicKey(key string) (crypto.PublicKey, error) {
 		return ed25519.PublicKey(rawKey[2:]), nil
 	} else if len(rawKey) == 2+mldsa.MLDSA44PublicKeySize && rawKey[0] == 0x90 && rawKey[1] == 0x24 {
 		return mldsa.NewPublicKey(mldsa.MLDSA44(), rawKey[2:])
-	} else if len(rawKey) == 2+slhdsa.SHA2_128s.PublicKeySize() && rawKey[0] == 0xa0 && rawKey[1] == 0x24 {
-		return slhdsa.NewPublicKey(slhdsa.SHA2_128s, rawKey[2:])
+	} else if len(rawKey) == 2+slhdsa.SHA2_128s.Scheme().PublicKeySize() && rawKey[0] == 0xa0 && rawKey[1] == 0x24 {
+		pub := slhdsa.PublicKey{ID: slhdsa.SHA2_128s}
+		if err := pub.UnmarshalBinary(rawKey[2:]); err != nil {
+			return nil, err
+		}
+
+		return pub, nil
 	} else if len(rawKey) >= 2 {
 		return nil, fmt.Errorf("invalid prefix: %02x%02x", rawKey[0], rawKey[1])
 	} else {

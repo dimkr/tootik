@@ -26,7 +26,7 @@ import (
 	"log/slog"
 	"net/url"
 
-	"github.com/KarpelesLab/slhdsa"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/front/text/gmi"
 	"github.com/dimkr/tootik/httpsig"
@@ -60,8 +60,8 @@ func (h *Handler) Shell(ctx context.Context, user, domain string) error {
 		panic(err)
 	}
 
-	slhdsa128Priv, err := slhdsa.NewPrivateKey(slhdsa.SHA2_128s, slhdsa128PrivKey)
-	if err != nil {
+	slhdsa128Priv := slhdsa.PrivateKey{ID: slhdsa.SHA2_128s}
+	if err := slhdsa128Priv.UnmarshalBinary(slhdsa128PrivKey); err != nil {
 		panic(err)
 	}
 

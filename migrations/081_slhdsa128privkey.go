@@ -7,7 +7,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"github.com/KarpelesLab/slhdsa"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/data"
 	"github.com/dimkr/tootik/httpsig"
@@ -78,7 +78,7 @@ func slhdsa128privkey(ctx context.Context, domain string, tx *sql.Tx) error {
 				return fmt.Errorf("local actor %s has too few assertion methods", l.actor.ID)
 			}
 
-			slhdsa128Priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+			slhdsa128Pub, slhdsa128Priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
 			if err != nil {
 				return err
 			}
@@ -89,7 +89,7 @@ func slhdsa128privkey(ctx context.Context, domain string, tx *sql.Tx) error {
 				ID:                 keyID,
 				Type:               "Multikey",
 				Controller:         l.actor.ID,
-				PublicKeyMultibase: data.EncodeSLHDSASHA2128sPublicKey(&slhdsa128Priv.PublicKey),
+				PublicKeyMultibase: data.EncodeSLHDSASHA2128sPublicKey(slhdsa128Pub),
 			})
 
 			mldsa44Priv, err := mldsa.NewPrivateKey(mldsa.MLDSA44(), l.mldsa44Seed)
@@ -110,7 +110,12 @@ func slhdsa128privkey(ctx context.Context, domain string, tx *sql.Tx) error {
 				return err
 			}
 
-			if _, err := tx.ExecContext(ctx, `UPDATE persons SET actor = JSONB(?), slhdsa128privkey = ? WHERE pk = ?`, &l.actor, slhdsa128Priv.Bytes(), l.pk); err != nil {
+			slhdsa128PrivBytes, err := slhdsa128Priv.MarshalBinary()
+			if err != nil {
+				return err
+			}
+
+			if _, err := tx.ExecContext(ctx, `UPDATE persons SET actor = JSONB(?), slhdsa128privkey = ? WHERE pk = ?`, &l.actor, slhdsa128PrivBytes, l.pk); err != nil {
 				return err
 			}
 
