@@ -43,6 +43,7 @@ type Config struct {
 	ForbiddenUserNameRegex             string
 	CompiledForbiddenUserNameRegex     *regexp.Regexp `json:"-"`
 	EnableNonPortableActorRegistration bool
+	FEPef61DefaultDIDs                 bool
 
 	MaxPostsLength     int
 	MaxPostsPerDay     int64

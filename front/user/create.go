@@ -146,6 +146,8 @@ func insertActor(
 }
 
 // CreatePortable creates a new portable user.
+//
+// [cfg.Config.FEPef61DefaultDIDs] restores the pre-v0.26.0 default of Ed25519 DIDs, for tests.
 func CreatePortable(
 	ctx context.Context,
 	domain string,
@@ -155,9 +157,17 @@ func CreatePortable(
 	actorType ap.ActorType,
 	cert *x509.Certificate,
 ) (*ap.Actor, [4]httpsig.Key, error) {
-	_, priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	var priv data.PrivateKey
+	var err error
+
+	if cfg.FEPef61DefaultDIDs {
+		_, priv, err = ed25519.GenerateKey(nil)
+	} else {
+		_, priv, err = slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	}
+
 	if err != nil {
-		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate SLH-DSA key for %s: %w", name, err)
+		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate key for %s: %w", name, err)
 	}
 
 	return CreatePortableWithKey(

@@ -153,6 +153,7 @@ var cfgDefaults = sync.OnceValue(func() cfg.Config {
 	cfg.MLDSA44Threshold = 0.25
 	cfg.RFC9421Threshold = 0.5
 	cfg.EnableNonPortableActorRegistration = true
+	cfg.FEPef61DefaultDIDs = true
 
 	return cfg
 })
