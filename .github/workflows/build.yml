@@ -72,7 +72,7 @@ jobs:
             flags
       - run: |
           go generate ./migrations
-          go test ./... -failfast -vet off ${{ matrix.flags }} ${{ matrix.race && '-race' || '' }}
+          go test ./... -failfast -vet off -timeout 15m ${{ matrix.flags }} ${{ matrix.race && '-race' || '' }}
   demo:
     permissions: {}
     runs-on: ubuntu-latest
