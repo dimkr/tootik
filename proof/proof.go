@@ -98,14 +98,14 @@ func create(key httpsig.Key, now time.Time, doc, context any) (ap.Proof, error) 
 	}
 
 	switch key.PrivateKey.(type) {
-	case ed25519.PrivateKey:
-		proof.CryptoSuite = "eddsa-jcs-2022"
+	case slhdsa.PrivateKey:
+		proof.CryptoSuite = "slhdsa128-jcs-2024"
 
 	case *mldsa.PrivateKey:
 		proof.CryptoSuite = "mldsa44-jcs-2024"
 
-	case slhdsa.PrivateKey:
-		proof.CryptoSuite = "slhdsa128-jcs-2024"
+	case ed25519.PrivateKey:
+		proof.CryptoSuite = "eddsa-jcs-2022"
 
 	default:
 		return ap.Proof{}, fmt.Errorf("wrong key type: %T", key.PrivateKey)
@@ -125,8 +125,13 @@ func create(key httpsig.Key, now time.Time, doc, context any) (ap.Proof, error) 
 	docHash := sha256.Sum256(data)
 
 	switch v := key.PrivateKey.(type) {
-	case ed25519.PrivateKey:
-		proof.Value = "z" + base58.Encode(ed25519.Sign(v, append(cfgHash[:], docHash[:]...)))
+	case slhdsa.PrivateKey:
+		sig, err := v.Sign(nil, append(cfgHash[:], docHash[:]...), nil)
+		if err != nil {
+			return ap.Proof{}, err
+		}
+
+		proof.Value = "u" + base64.RawURLEncoding.EncodeToString(sig)
 
 	case *mldsa.PrivateKey:
 		sig, err := v.Sign(nil, append(cfgHash[:], docHash[:]...), nil)
@@ -136,13 +141,8 @@ func create(key httpsig.Key, now time.Time, doc, context any) (ap.Proof, error) 
 
 		proof.Value = "u" + base64.RawURLEncoding.EncodeToString(sig)
 
-	case slhdsa.PrivateKey:
-		sig, err := v.Sign(nil, append(cfgHash[:], docHash[:]...), nil)
-		if err != nil {
-			return ap.Proof{}, err
-		}
-
-		proof.Value = "u" + base64.RawURLEncoding.EncodeToString(sig)
+	case ed25519.PrivateKey:
+		proof.Value = "z" + base58.Encode(ed25519.Sign(v, append(cfgHash[:], docHash[:]...)))
 	}
 
 	return proof, nil

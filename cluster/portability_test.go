@@ -2109,9 +2109,9 @@ func TestCluster_SLHDSA128ClientSideSigningInboxHappyFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to generate key: %v", err)
 	}
-	registerPortable := "/users/register?" + data.EncodeSLHDSASHA2128sPrivateKey(priv)
+	registerPortable := "/users/register?" + data.EncodeSLHDSAPrivateKey(priv)
 
-	did := "did:key:" + data.EncodeSLHDSASHA2128sPublicKey(pub)
+	did := "did:key:" + data.EncodeSLHDSAPublicKey(pub)
 
 	alice := cluster["a.localdomain"].Handle(aliceKeypair, registerPortable).OK()
 	bob := cluster["b.localdomain"].Register(bobKeypair).OK()
@@ -2196,9 +2196,9 @@ func TestCluster_SLHDSA128InboxFetchHappyFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to generate key: %v", err)
 	}
-	registerPortable := "/users/register?" + data.EncodeSLHDSASHA2128sPrivateKey(priv)
+	registerPortable := "/users/register?" + data.EncodeSLHDSAPrivateKey(priv)
 
-	did := "did:key:" + data.EncodeSLHDSASHA2128sPublicKey(pub)
+	did := "did:key:" + data.EncodeSLHDSAPublicKey(pub)
 
 	alice := cluster["a.localdomain"].Handle(aliceKeypair, registerPortable).OK()
 	bob := cluster["b.localdomain"].Register(bobKeypair).OK()
@@ -2298,9 +2298,9 @@ func TestCluster_SLHDSA128OutboxImport(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to generate key: %v", err)
 	}
-	registerPortable := "/users/register?" + data.EncodeSLHDSASHA2128sPrivateKey(priv)
+	registerPortable := "/users/register?" + data.EncodeSLHDSAPrivateKey(priv)
 
-	did := "did:key:" + data.EncodeSLHDSASHA2128sPublicKey(pub)
+	did := "did:key:" + data.EncodeSLHDSAPublicKey(pub)
 
 	alice := cluster["a.localdomain"].Handle(aliceKeypair, registerPortable).OK()
 	bob := cluster["b.localdomain"].Handle(bobKeypair, registerPortable).OK()
@@ -2424,8 +2424,8 @@ func TestCluster_SLHDSA128ClientSideSigningFollowersHappyFlow(t *testing.T) {
 	cluster := NewCluster(t, "a.localdomain", "b.localdomain", "c.localdomain")
 
 	alicePub, alicePriv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
-	aliceDID := "did:key:" + data.EncodeSLHDSASHA2128sPublicKey(alicePub)
-	alice := cluster["a.localdomain"].Handle(aliceKeypair, "/users/register?"+data.EncodeSLHDSASHA2128sPrivateKey(alicePriv)).OK()
+	aliceDID := "did:key:" + data.EncodeSLHDSAPublicKey(alicePub)
+	alice := cluster["a.localdomain"].Handle(aliceKeypair, "/users/register?"+data.EncodeSLHDSAPrivateKey(alicePriv)).OK()
 
 	bobPub, bobPriv, err := ed25519.GenerateKey(nil)
 	bobDID := "did:key:" + data.EncodeEd25519PublicKey(bobPub)

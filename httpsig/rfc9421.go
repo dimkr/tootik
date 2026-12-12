@@ -217,11 +217,11 @@ func SignRFC9421(
 		hash := sha256.Sum256(danger.Bytes(s))
 		sig, err = rsa.SignPKCS1v15(nil, v, crypto.SHA256, hash[:])
 
-	case ed25519.PrivateKey:
-		sig = ed25519.Sign(v, danger.Bytes(s))
-
 	case *mldsa.PrivateKey:
 		sig, err = v.Sign(nil, danger.Bytes(s), nil)
+
+	case ed25519.PrivateKey:
+		sig = ed25519.Sign(v, danger.Bytes(s))
 
 	case slhdsa.PrivateKey:
 		sig, err = v.Sign(nil, danger.Bytes(s), nil)

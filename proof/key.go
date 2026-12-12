@@ -33,7 +33,7 @@ const (
 )
 
 var (
-	slhdsasha2128sDIDRegex = regexp.MustCompile(didKeyRegexPrefix + ap.SLHDSASHA2128PubBase64 + didKeyRegexSuffix)
+	slhdsasha2128sDIDRegex = regexp.MustCompile(didKeyRegexPrefix + ap.SLHDSA128PubBase64 + didKeyRegexSuffix)
 	mldsa44DIDRegex        = regexp.MustCompile(didKeyRegexPrefix + ap.MLDSA44PubBase64 + didKeyRegexSuffix)
 )
 

@@ -47,12 +47,12 @@ func (h *Handler) portability(w text.Writer, r *Request, args ...string) {
 
 	var algo, priv string
 	switch v := proof.SigningKey(r.User.ID, r.Keys).PrivateKey.(type) {
-	case ed25519.PrivateKey:
-		algo, priv = "Ed25519", data.EncodeEd25519PrivateKey(v)
+	case slhdsa.PrivateKey:
+		algo, priv = "SLH-DSA-SHA2-128s", data.EncodeSLHDSAPrivateKey(v)
 	case *mldsa.PrivateKey:
 		algo, priv = "ML-DSA-44", data.EncodeMLDSA44PrivateKey(v)
-	case slhdsa.PrivateKey:
-		algo, priv = "SLH-DSA-SHA2-128s", data.EncodeSLHDSASHA2128sPrivateKey(v)
+	case ed25519.PrivateKey:
+		algo, priv = "Ed25519", data.EncodeEd25519PrivateKey(v)
 	default:
 		r.Log.Warn("Account has no exportable private key", "user", r.User.ID)
 		w.Error()

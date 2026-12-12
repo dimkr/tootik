@@ -89,7 +89,7 @@ func slhdsa128privkey(ctx context.Context, domain string, tx *sql.Tx) error {
 				ID:                 keyID,
 				Type:               "Multikey",
 				Controller:         l.actor.ID,
-				PublicKeyMultibase: data.EncodeSLHDSASHA2128sPublicKey(slhdsa128Pub),
+				PublicKeyMultibase: data.EncodeSLHDSAPublicKey(slhdsa128Pub),
 			})
 
 			mldsa44Priv, err := mldsa.NewPrivateKey(mldsa.MLDSA44(), l.mldsa44Seed)

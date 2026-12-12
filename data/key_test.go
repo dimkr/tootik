@@ -73,7 +73,7 @@ func Test_SLHDSA128s(t *testing.T) {
 		t.Fatalf("Failed to generate: %v", err)
 	}
 
-	decodedPriv, err := DecodePrivateKey(EncodeSLHDSASHA2128sPrivateKey(priv))
+	decodedPriv, err := DecodePrivateKey(EncodeSLHDSAPrivateKey(priv))
 	if err != nil {
 		t.Fatalf("Failed to decode private key: %v", err)
 	}
@@ -81,7 +81,7 @@ func Test_SLHDSA128s(t *testing.T) {
 		t.Fatal("Private keys are different")
 	}
 
-	decodedPub, err := DecodePublicKey(EncodeSLHDSASHA2128sPublicKey(pub))
+	decodedPub, err := DecodePublicKey(EncodeSLHDSAPublicKey(pub))
 	if err != nil {
 		t.Fatalf("Failed to decode public key: %v", err)
 	}

@@ -155,9 +155,9 @@ func CreatePortable(
 	actorType ap.ActorType,
 	cert *x509.Certificate,
 ) (*ap.Actor, [4]httpsig.Key, error) {
-	_, priv, err := ed25519.GenerateKey(nil)
+	_, priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
 	if err != nil {
-		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate Ed25519 key for %s: %w", name, err)
+		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate SLH-DSA key for %s: %w", name, err)
 	}
 
 	return CreatePortableWithKey(
@@ -196,19 +196,19 @@ func CreatePortableWithKey(
 	)
 
 	switch v := priv.(type) {
-	case ed25519.PrivateKey:
-		ed25519Priv = v
-		ed25519Pub = v.Public().(ed25519.PublicKey)
-		didKeyMultibase = data.EncodeEd25519PublicKey(ed25519Pub)
+	case slhdsa.PrivateKey:
+		slhdsa128Priv = v
+		slhdsa128Pub = v.PublicKey()
+		didKeyMultibase = data.EncodeSLHDSAPublicKey(slhdsa128Pub)
 
 	case *mldsa.PrivateKey:
 		mldsa44Priv = v
 		didKeyMultibase = data.EncodeMLDSA44PublicKey(v.PublicKey())
 
-	case slhdsa.PrivateKey:
-		slhdsa128Priv = v
-		slhdsa128Pub = v.PublicKey()
-		didKeyMultibase = data.EncodeSLHDSASHA2128sPublicKey(slhdsa128Pub)
+	case ed25519.PrivateKey:
+		ed25519Priv = v
+		ed25519Pub = v.Public().(ed25519.PublicKey)
+		didKeyMultibase = data.EncodeEd25519PublicKey(ed25519Pub)
 
 	default:
 		return nil, [4]httpsig.Key{}, fmt.Errorf("unsupported key type: %T", priv)
@@ -283,7 +283,7 @@ func CreatePortableWithKey(
 				ID:                 id + "#slh-dsa-128-key",
 				Type:               "Multikey",
 				Controller:         id,
-				PublicKeyMultibase: data.EncodeSLHDSASHA2128sPublicKey(slhdsa128Pub),
+				PublicKeyMultibase: data.EncodeSLHDSAPublicKey(slhdsa128Pub),
 			},
 		},
 	}
@@ -390,7 +390,7 @@ func Create(ctx context.Context, domain string, db *sql.DB, cfg *cfg.Config, nam
 				ID:                 fmt.Sprintf("https://%s/user/%s#slh-dsa-128-key", domain, name),
 				Type:               "Multikey",
 				Controller:         id,
-				PublicKeyMultibase: data.EncodeSLHDSASHA2128sPublicKey(slhdsa128Pub),
+				PublicKeyMultibase: data.EncodeSLHDSAPublicKey(slhdsa128Pub),
 			},
 		},
 		ManuallyApprovesFollowers: false,
