@@ -75,7 +75,7 @@ func EncodeSLHDSAPublicKey(key slhdsa.PublicKey) string {
 		panic(err)
 	}
 
-	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0xa, 0x24}, b...))
+	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0xa0, 0x24}, b...))
 }
 
 // DecodePrivateKey decodes a private key encoded by [EncodeEd25519PrivateKey], [EncodeMLDSA44PrivateKey] or [EncodeSLHDSAPrivateKey].
@@ -144,7 +144,7 @@ func DecodePublicKey(key string) (crypto.PublicKey, error) {
 		return ed25519.PublicKey(rawKey[2:]), nil
 	} else if len(rawKey) == 2+mldsa.MLDSA44PublicKeySize && rawKey[0] == 0x90 && rawKey[1] == 0x24 {
 		return mldsa.NewPublicKey(mldsa.MLDSA44(), rawKey[2:])
-	} else if len(rawKey) == 2+slhdsa.SHA2_128s.Scheme().PublicKeySize() && rawKey[0] == 0xa && rawKey[1] == 0x24 {
+	} else if len(rawKey) == 2+slhdsa.SHA2_128s.Scheme().PublicKeySize() && rawKey[0] == 0xa0 && rawKey[1] == 0x24 {
 		pub := slhdsa.PublicKey{ID: slhdsa.SHA2_128s}
 		if err := pub.UnmarshalBinary(rawKey[2:]); err != nil {
 			return nil, err
