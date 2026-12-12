@@ -98,12 +98,15 @@ func slhdsa128privkey(ctx context.Context, domain string, tx *sql.Tx) error {
 			}
 
 			l.actor.Proof, err = proof.Create(
-				proof.SigningKey(l.actor.ID, [4]httpsig.Key{
-					{},
-					{ID: l.actor.AssertionMethod[0].ID, PrivateKey: ed25519.NewKeyFromSeed(l.ed25519Seed)},
-					{ID: l.actor.AssertionMethod[1].ID, PrivateKey: mldsa44Priv},
-					{ID: keyID, PrivateKey: slhdsa128Priv},
-				}),
+				proof.SigningKey(
+					l.actor.ID,
+					[4]httpsig.Key{
+						{},
+						{ID: l.actor.AssertionMethod[0].ID, PrivateKey: ed25519.NewKeyFromSeed(l.ed25519Seed)},
+						{ID: l.actor.AssertionMethod[1].ID, PrivateKey: mldsa44Priv},
+						{ID: keyID, PrivateKey: slhdsa128Priv},
+					},
+				),
 				&l.actor,
 			)
 			if err != nil {
