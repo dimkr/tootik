@@ -32,7 +32,7 @@ type Mover struct {
 	Domain   string
 	DB       *sql.DB
 	Resolver ap.Resolver
-	Keys     [3]httpsig.Key
+	Keys     [4]httpsig.Key
 	Inbox    ap.Inbox
 }
 
@@ -82,6 +82,7 @@ func (m *Mover) Run(ctx context.Context) error {
 		Actor                     ap.Actor
 		Ed25519Seed               []byte
 		MLDSA44Seed               []byte
+		SLHDSA128PrivKey          []byte
 		OldID, NewID, OldFollowID string
 		OnlyRemove                bool
 	}](
@@ -92,7 +93,7 @@ func (m *Mover) Run(ctx context.Context) error {
 			return true
 		},
 		`
-			select json(persons.actor), persons.ed25519seed, persons.mldsa44seed, old.id, new.id, follows.id, new.id = follows.follower or exists (select 1 from follows where follower = persons.id and followed = new.id) from
+			select json(persons.actor), persons.ed25519seed, persons.mldsa44seed, persons.slhdsa128privkey, old.id, new.id, follows.id, new.id = follows.follower or exists (select 1 from follows where follower = persons.id and followed = new.id) from
 			persons old
 			join
 			persons new
@@ -121,12 +122,12 @@ func (m *Mover) Run(ctx context.Context) error {
 			slog.Info("Removing follow of moved actor", "follow", row.OldFollowID, "old", row.OldID, "new", row.NewID)
 		} else {
 			slog.Info("Moving follow", "follow", row.OldFollowID, "old", row.OldID, "new", row.NewID)
-			if err := m.Inbox.Follow(ctx, &row.Actor, proof.SigningSeed(&row.Actor, row.Ed25519Seed, row.MLDSA44Seed), row.NewID); err != nil {
+			if err := m.Inbox.Follow(ctx, &row.Actor, proof.SigningSeed(&row.Actor, row.Ed25519Seed, row.MLDSA44Seed, row.SLHDSA128PrivKey), row.NewID); err != nil {
 				slog.Warn("Failed to follow new actor", "follow", row.OldFollowID, "old", row.OldID, "new", row.NewID, "error", err)
 				continue
 			}
 		}
-		if err := m.Inbox.Unfollow(ctx, &row.Actor, proof.SigningSeed(&row.Actor, row.Ed25519Seed, row.MLDSA44Seed), row.OldID, row.OldFollowID); err != nil {
+		if err := m.Inbox.Unfollow(ctx, &row.Actor, proof.SigningSeed(&row.Actor, row.Ed25519Seed, row.MLDSA44Seed, row.SLHDSA128PrivKey), row.OldID, row.OldFollowID); err != nil {
 			slog.Warn("Failed to unfollow old actor", "follow", row.OldFollowID, "old", row.OldID, "new", row.NewID, "error", err)
 		}
 	}

@@ -26,6 +26,7 @@ import (
 	"log/slog"
 	"net/url"
 
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/front/text/gmi"
 	"github.com/dimkr/tootik/httpsig"
@@ -40,12 +41,12 @@ func (h *Handler) Shell(ctx context.Context, user, domain string) error {
 	}
 
 	var actor ap.Actor
-	var rsaPrivKeyDer, ed25519Seed, mldsa44Seed []byte
+	var rsaPrivKeyDer, ed25519Seed, mldsa44Seed, slhdsa128PrivKey []byte
 	if err := h.DB.QueryRowContext(
 		ctx,
-		`select json(actor), rsaprivkey, ed25519seed, mldsa44seed from persons where actor->>'$.preferredUsername' = ? and ed25519seed is not null`,
+		`select json(actor), rsaprivkey, ed25519seed, mldsa44seed, slhdsa128privkey from persons where actor->>'$.preferredUsername' = ? and ed25519seed is not null`,
 		user,
-	).Scan(&actor, &rsaPrivKeyDer, &ed25519Seed, &mldsa44Seed); err != nil {
+	).Scan(&actor, &rsaPrivKeyDer, &ed25519Seed, &mldsa44Seed, &slhdsa128PrivKey); err != nil {
 		panic(err)
 	}
 
@@ -56,6 +57,11 @@ func (h *Handler) Shell(ctx context.Context, user, domain string) error {
 
 	mldsa44Priv, err := mldsa.NewPrivateKey(mldsa.MLDSA44(), mldsa44Seed)
 	if err != nil {
+		panic(err)
+	}
+
+	slhdsa128Priv := slhdsa.PrivateKey{ID: slhdsa.SHA2_128s}
+	if err := slhdsa128Priv.UnmarshalBinary(slhdsa128PrivKey); err != nil {
 		panic(err)
 	}
 
@@ -71,10 +77,11 @@ func (h *Handler) Shell(ctx context.Context, user, domain string) error {
 				URL:     u,
 				Log:     slog.Default(),
 				User:    &actor,
-				Keys: [3]httpsig.Key{
+				Keys: [4]httpsig.Key{
 					{ID: actor.PublicKey.ID, PrivateKey: rsaPrivKey},
 					{ID: actor.AssertionMethod[0].ID, PrivateKey: ed25519.NewKeyFromSeed(ed25519Seed)},
 					{ID: actor.AssertionMethod[1].ID, PrivateKey: mldsa44Priv},
+					{ID: actor.AssertionMethod[2].ID, PrivateKey: slhdsa128Priv},
 				},
 			},
 			w,

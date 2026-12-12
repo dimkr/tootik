@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/cfg"
 	"github.com/dimkr/tootik/data"
@@ -68,7 +69,8 @@ func insertActor(
 	rsaPriv *rsa.PrivateKey,
 	ed25519Priv ed25519.PrivateKey,
 	mldsa44Priv *mldsa.PrivateKey,
-	keys [3]httpsig.Key,
+	slhdsa128Priv slhdsa.PrivateKey,
+	keys [4]httpsig.Key,
 	cert *x509.Certificate,
 	db *sql.DB,
 	cfg *cfg.Config,
@@ -80,6 +82,11 @@ func insertActor(
 		}
 	}
 
+	slhdsa128PrivBytes, err := slhdsa128Priv.MarshalBinary()
+	if err != nil {
+		return err
+	}
+
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -88,13 +95,14 @@ func insertActor(
 
 	if _, err := tx.ExecContext(
 		ctx,
-		`INSERT OR IGNORE INTO persons (slug, id, actor, rsaprivkey, ed25519seed, mldsa44seed) VALUES (?, ?, JSONB(?), ?, ?, ?)`,
+		`INSERT OR IGNORE INTO persons (slug, id, actor, rsaprivkey, ed25519seed, mldsa44seed, slhdsa128privkey) VALUES (?, ?, JSONB(?), ?, ?, ?, ?)`,
 		ap.Slug(actor.ID),
 		actor.ID,
 		actor,
 		x509.MarshalPKCS1PrivateKey(rsaPriv),
 		ed25519Priv.Seed(),
 		mldsa44Priv.Bytes(),
+		slhdsa128PrivBytes,
 	); err != nil {
 		return err
 	}
@@ -124,11 +132,12 @@ func insertActor(
 
 	if _, err := tx.ExecContext(
 		ctx,
-		`INSERT OR IGNORE INTO keys (actor, id) VALUES ($1, $2), ($1, $3), ($1, $4)`,
+		`INSERT OR IGNORE INTO keys (actor, id) VALUES ($1, $2), ($1, $3), ($1, $4), ($1, $5)`,
 		actor.ID,
 		actor.PublicKey.ID,
 		actor.AssertionMethod[0].ID,
 		actor.AssertionMethod[1].ID,
+		actor.AssertionMethod[2].ID,
 	); err != nil {
 		return err
 	}
@@ -145,10 +154,10 @@ func CreatePortable(
 	name string,
 	actorType ap.ActorType,
 	cert *x509.Certificate,
-) (*ap.Actor, [3]httpsig.Key, error) {
-	_, priv, err := ed25519.GenerateKey(nil)
+) (*ap.Actor, [4]httpsig.Key, error) {
+	_, priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
 	if err != nil {
-		return nil, [3]httpsig.Key{}, fmt.Errorf("failed to generate Ed25519 key for %s: %w", name, err)
+		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate SLH-DSA key for %s: %w", name, err)
 	}
 
 	return CreatePortableWithKey(
@@ -173,51 +182,62 @@ func CreatePortableWithKey(
 	actorType ap.ActorType,
 	cert *x509.Certificate,
 	priv data.PrivateKey,
-) (*ap.Actor, [3]httpsig.Key, error) {
+) (*ap.Actor, [4]httpsig.Key, error) {
 	var (
 		err error
 
-		ed25519Priv ed25519.PrivateKey
-		ed25519Pub  ed25519.PublicKey
+		ed25519Priv   ed25519.PrivateKey
+		ed25519Pub    ed25519.PublicKey
+		mldsa44Priv   *mldsa.PrivateKey
+		slhdsa128Priv slhdsa.PrivateKey
+		slhdsa128Pub  slhdsa.PublicKey
 
-		mldsa44Priv *mldsa.PrivateKey
-
-		ed25519PubMultibase, mldsa44PubMultibase, didKeyMultibase string
+		didKeyMultibase string
 	)
 
 	switch v := priv.(type) {
-	case ed25519.PrivateKey:
-		mldsa44Priv, err = mldsa.GenerateKey(mldsa.MLDSA44())
-		if err != nil {
-			return nil, [3]httpsig.Key{}, fmt.Errorf("failed to generate ML-DSA-44 key pair: %w", err)
-		}
-
-		ed25519Priv = v
-		ed25519Pub = v.Public().(ed25519.PublicKey)
-
-		ed25519PubMultibase = data.EncodeEd25519PublicKey(ed25519Pub)
-		mldsa44PubMultibase = data.EncodeMLDSA44PublicKey(mldsa44Priv.PublicKey())
-		didKeyMultibase = ed25519PubMultibase
+	case slhdsa.PrivateKey:
+		slhdsa128Priv = v
+		slhdsa128Pub = v.PublicKey()
+		didKeyMultibase = data.EncodeSLHDSAPublicKey(slhdsa128Pub)
 
 	case *mldsa.PrivateKey:
-		ed25519Pub, ed25519Priv, err = ed25519.GenerateKey(nil)
-		if err != nil {
-			return nil, [3]httpsig.Key{}, fmt.Errorf("failed to generate Ed25519 key pair: %w", err)
-		}
-
 		mldsa44Priv = v
+		didKeyMultibase = data.EncodeMLDSA44PublicKey(v.PublicKey())
 
-		mldsa44PubMultibase = data.EncodeMLDSA44PublicKey(mldsa44Priv.PublicKey())
-		ed25519PubMultibase = data.EncodeEd25519PublicKey(ed25519Pub)
-		didKeyMultibase = mldsa44PubMultibase
+	case ed25519.PrivateKey:
+		ed25519Priv = v
+		ed25519Pub = v.Public().(ed25519.PublicKey)
+		didKeyMultibase = data.EncodeEd25519PublicKey(ed25519Pub)
 
 	default:
-		return nil, [3]httpsig.Key{}, fmt.Errorf("unsupported key type: %T", priv)
+		return nil, [4]httpsig.Key{}, fmt.Errorf("unsupported key type: %T", priv)
+	}
+
+	if ed25519Priv == nil {
+		ed25519Pub, ed25519Priv, err = ed25519.GenerateKey(nil)
+		if err != nil {
+			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate Ed25519 key pair: %w", err)
+		}
+	}
+
+	if mldsa44Priv == nil {
+		mldsa44Priv, err = mldsa.GenerateKey(mldsa.MLDSA44())
+		if err != nil {
+			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate ML-DSA-44 key pair: %w", err)
+		}
+	}
+
+	if !slhdsa128Priv.ID.IsValid() {
+		slhdsa128Pub, slhdsa128Priv, err = slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+		if err != nil {
+			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate SLH-DSA key pair: %w", err)
+		}
 	}
 
 	rsaPriv, rsaPubPem, err := generateRSAKey()
 	if err != nil {
-		return nil, [3]httpsig.Key{}, fmt.Errorf("failed to generate RSA key pair: %w", err)
+		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate RSA key pair: %w", err)
 	}
 
 	id := fmt.Sprintf("https://%s/.well-known/apgateway/did:key:%s/actor", domain, didKeyMultibase)
@@ -251,13 +271,19 @@ func CreatePortableWithKey(
 				ID:                 id + "#ed25519-key",
 				Type:               "Multikey",
 				Controller:         id,
-				PublicKeyMultibase: ed25519PubMultibase,
+				PublicKeyMultibase: data.EncodeEd25519PublicKey(ed25519Pub),
 			},
 			{
 				ID:                 id + "#ml-dsa-44-key",
 				Type:               "Multikey",
 				Controller:         id,
-				PublicKeyMultibase: mldsa44PubMultibase,
+				PublicKeyMultibase: data.EncodeMLDSA44PublicKey(mldsa44Priv.PublicKey()),
+			},
+			{
+				ID:                 id + "#slh-dsa-128-key",
+				Type:               "Multikey",
+				Controller:         id,
+				PublicKeyMultibase: data.EncodeSLHDSAPublicKey(slhdsa128Pub),
 			},
 		},
 	}
@@ -279,14 +305,15 @@ func CreatePortableWithKey(
 		}
 	}
 
-	keys := [3]httpsig.Key{
+	keys := [4]httpsig.Key{
 		{ID: actor.PublicKey.ID, PrivateKey: rsaPriv},
 		{ID: actor.AssertionMethod[0].ID, PrivateKey: ed25519Priv},
 		{ID: actor.AssertionMethod[1].ID, PrivateKey: mldsa44Priv},
+		{ID: actor.AssertionMethod[2].ID, PrivateKey: slhdsa128Priv},
 	}
 
-	if err := insertActor(ctx, &actor, rsaPriv, ed25519Priv, mldsa44Priv, keys, cert, db, cfg); err != nil {
-		return nil, [3]httpsig.Key{}, fmt.Errorf("failed to insert %s: %w", id, err)
+	if err := insertActor(ctx, &actor, rsaPriv, ed25519Priv, mldsa44Priv, slhdsa128Priv, keys, cert, db, cfg); err != nil {
+		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to insert %s: %w", id, err)
 	}
 
 	return &actor, keys, nil
@@ -297,20 +324,25 @@ func CreatePortableWithKey(
 // Before v0.21.0, tootik offered users choice between 'traditional' and 'portable' accounts, and this function exists
 // only because it's used by tests, to test backward compatibility with older tootik versions and interoperability with
 // ActivityPub servers that don't support https://codeberg.org/fediverse/fep/src/branch/main/fep/ef61/fep-ef61.md.
-func Create(ctx context.Context, domain string, db *sql.DB, cfg *cfg.Config, name string, cert *x509.Certificate) (*ap.Actor, [3]httpsig.Key, error) {
+func Create(ctx context.Context, domain string, db *sql.DB, cfg *cfg.Config, name string, cert *x509.Certificate) (*ap.Actor, [4]httpsig.Key, error) {
 	rsaPriv, rsaPubPem, err := generateRSAKey()
 	if err != nil {
-		return nil, [3]httpsig.Key{}, fmt.Errorf("failed to generate RSA key pair: %w", err)
+		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate RSA key pair: %w", err)
 	}
 
 	ed25519Pub, ed25519Priv, err := ed25519.GenerateKey(nil)
 	if err != nil {
-		return nil, [3]httpsig.Key{}, fmt.Errorf("failed to generate Ed25519 key pair: %w", err)
+		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate Ed25519 key pair: %w", err)
 	}
 
 	mldsa44Priv, err := mldsa.GenerateKey(mldsa.MLDSA44())
 	if err != nil {
-		return nil, [3]httpsig.Key{}, fmt.Errorf("failed to generate ML-DSA-44 key pair: %w", err)
+		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate ML-DSA-44 key pair: %w", err)
+	}
+
+	slhdsa128Pub, slhdsa128Priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	if err != nil {
+		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate SLH-DSA key pair: %w", err)
 	}
 
 	id := fmt.Sprintf("https://%s/user/%s", domain, name)
@@ -354,19 +386,26 @@ func Create(ctx context.Context, domain string, db *sql.DB, cfg *cfg.Config, nam
 				Controller:         id,
 				PublicKeyMultibase: data.EncodeMLDSA44PublicKey(mldsa44Priv.PublicKey()),
 			},
+			{
+				ID:                 fmt.Sprintf("https://%s/user/%s#slh-dsa-128-key", domain, name),
+				Type:               "Multikey",
+				Controller:         id,
+				PublicKeyMultibase: data.EncodeSLHDSAPublicKey(slhdsa128Pub),
+			},
 		},
 		ManuallyApprovesFollowers: false,
 		Published:                 ap.Time{Time: time.Now()},
 	}
 
-	keys := [3]httpsig.Key{
+	keys := [4]httpsig.Key{
 		{ID: actor.PublicKey.ID, PrivateKey: rsaPriv},
 		{ID: actor.AssertionMethod[0].ID, PrivateKey: ed25519Priv},
 		{ID: actor.AssertionMethod[1].ID, PrivateKey: mldsa44Priv},
+		{ID: actor.AssertionMethod[2].ID, PrivateKey: slhdsa128Priv},
 	}
 
-	if err := insertActor(ctx, &actor, rsaPriv, ed25519Priv, mldsa44Priv, keys, cert, db, cfg); err != nil {
-		return nil, [3]httpsig.Key{}, fmt.Errorf("failed to insert %s: %w", id, err)
+	if err := insertActor(ctx, &actor, rsaPriv, ed25519Priv, mldsa44Priv, slhdsa128Priv, keys, cert, db, cfg); err != nil {
+		return nil, [4]httpsig.Key{}, fmt.Errorf("failed to insert %s: %w", id, err)
 	}
 
 	return &actor, keys, nil

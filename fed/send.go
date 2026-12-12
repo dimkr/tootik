@@ -43,7 +43,7 @@ type sender struct {
 
 var userAgent = "tootik/" + buildinfo.Version
 
-func (s *sender) send(keys [3]httpsig.Key, req *http.Request, body []byte) (*http.Response, error) {
+func (s *sender) send(keys [4]httpsig.Key, req *http.Request, body []byte) (*http.Response, error) {
 	urlString := req.URL.String()
 
 	if req.URL.Scheme != "https" {
@@ -134,7 +134,7 @@ func (s *sender) send(keys [3]httpsig.Key, req *http.Request, body []byte) (*htt
 	return resp, nil
 }
 
-func (s *sender) Get(ctx context.Context, keys [3]httpsig.Key, url string) (*http.Response, error) {
+func (s *sender) Get(ctx context.Context, keys [4]httpsig.Key, url string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to send request to %s: %w", url, err)

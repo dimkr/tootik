@@ -31,6 +31,7 @@ import (
 	"regexp"
 	"strconv"
 
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/danger"
 	"github.com/dimkr/tootik/data"
@@ -44,8 +45,8 @@ var apGatewayPathRegex = regexp.MustCompile(`\/.well-known\/apgateway\/(did:key:
 
 func (l *Listener) handleApGatewayInboxPost(w http.ResponseWriter, r *http.Request, did string) {
 	var actor ap.Actor
-	var rsaPrivKeyDer, ed25519Seed, mldsa44Seed []byte
-	if err := l.DB.QueryRowContext(r.Context(), `select json(actor), rsaprivkey, ed25519seed, mldsa44seed from persons where cid = 'ap://' || ? || '/actor' and ed25519seed is not null`, did).Scan(&actor, &rsaPrivKeyDer, &ed25519Seed, &mldsa44Seed); errors.Is(err, sql.ErrNoRows) {
+	var rsaPrivKeyDer, ed25519Seed, mldsa44Seed, slhdsa128PrivKey []byte
+	if err := l.DB.QueryRowContext(r.Context(), `select json(actor), rsaprivkey, ed25519seed, mldsa44seed, slhdsa128privkey from persons where cid = 'ap://' || ? || '/actor' and ed25519seed is not null`, did).Scan(&actor, &rsaPrivKeyDer, &ed25519Seed, &mldsa44Seed, &slhdsa128PrivKey); errors.Is(err, sql.ErrNoRows) {
 		slog.Debug("Receiving user does not exist", "did", did)
 		w.WriteHeader(http.StatusNotFound)
 		return
@@ -69,10 +70,18 @@ func (l *Listener) handleApGatewayInboxPost(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	l.doHandleInbox(w, r, [3]httpsig.Key{
+	slhdsa128Priv := slhdsa.PrivateKey{ID: slhdsa.SHA2_128s}
+	if err := slhdsa128Priv.UnmarshalBinary(slhdsa128PrivKey); err != nil {
+		slog.Warn("Failed to parse SLH-DSA-128 private key", "actor", actor.ID, "error", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	l.doHandleInbox(w, r, [4]httpsig.Key{
 		{ID: actor.PublicKey.ID, PrivateKey: rsaPrivKey},
 		{ID: actor.AssertionMethod[0].ID, PrivateKey: ed25519.NewKeyFromSeed(ed25519Seed)},
 		{ID: actor.AssertionMethod[1].ID, PrivateKey: mldsa44Priv},
+		{ID: actor.AssertionMethod[2].ID, PrivateKey: slhdsa128Priv},
 	})
 }
 
@@ -322,12 +331,12 @@ func (l *Listener) handleApGatewayContext(w http.ResponseWriter, r *http.Request
 
 	var postID string
 	var author ap.Actor
-	var ed25519Seed, mldsa44Seed []byte
+	var ed25519Seed, mldsa44Seed, slhdsa128PrivKey []byte
 	if err := l.DB.QueryRowContext(
 		r.Context(),
-		`select notes.id, notes.author, json(persons.actor), persons.ed25519seed, persons.mldsa44seed from notes join persons on persons.id = notes.author where notes.object->>'$.context' = ? and notes.object->>'$.inReplyTo' is null and persons.ed25519seed is not null`,
+		`select notes.id, notes.author, json(persons.actor), persons.ed25519seed, persons.mldsa44seed, persons.slhdsa128privkey from notes join persons on persons.id = notes.author where notes.object->>'$.context' = ? and notes.object->>'$.inReplyTo' is null and persons.ed25519seed is not null`,
 		contextID,
-	).Scan(&postID, &collection.AttributedTo, &author, &ed25519Seed, &mldsa44Seed); errors.Is(err, sql.ErrNoRows) {
+	).Scan(&postID, &collection.AttributedTo, &author, &ed25519Seed, &mldsa44Seed, &slhdsa128PrivKey); errors.Is(err, sql.ErrNoRows) {
 		slog.Warn("Context does not exist", "id", contextID)
 		w.WriteHeader(http.StatusNotFound)
 		return
@@ -374,7 +383,7 @@ func (l *Listener) handleApGatewayContext(w http.ResponseWriter, r *http.Request
 
 	var err error
 	collection.Proof, err = proof.Create(
-		proof.SigningSeed(&author, ed25519Seed, mldsa44Seed),
+		proof.SigningSeed(&author, ed25519Seed, mldsa44Seed, slhdsa128PrivKey),
 		collection,
 	)
 	if err != nil {

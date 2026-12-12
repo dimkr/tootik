@@ -34,6 +34,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/danger"
 	"github.com/dimkr/tootik/data"
 )
@@ -216,10 +217,13 @@ func SignRFC9421(
 		hash := sha256.Sum256(danger.Bytes(s))
 		sig, err = rsa.SignPKCS1v15(nil, v, crypto.SHA256, hash[:])
 
+	case *mldsa.PrivateKey:
+		sig, err = v.Sign(nil, danger.Bytes(s), nil)
+
 	case ed25519.PrivateKey:
 		sig = ed25519.Sign(v, danger.Bytes(s))
 
-	case *mldsa.PrivateKey:
+	case slhdsa.PrivateKey:
 		sig, err = v.Sign(nil, danger.Bytes(s), nil)
 
 	default:
@@ -356,7 +360,7 @@ func rfc9421Extract(
 		return nil, errors.New("invalid signature input: " + input)
 	}
 
-	if alg != "" && alg != "rsa-v1_5-sha256" && alg != "ed25519" && alg != "ml-dsa-44" {
+	if alg != "" && alg != "rsa-v1_5-sha256" && alg != "ed25519" && alg != "ml-dsa-44" && alg != "slh-dsa-sha2-128s" {
 		return nil, errors.New("unsupported alg: " + alg)
 	}
 

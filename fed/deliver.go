@@ -33,6 +33,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/cfg"
 	"github.com/dimkr/tootik/danger"
@@ -55,7 +56,7 @@ type deliveryJob struct {
 
 type deliveryTask struct {
 	Job     deliveryJob
-	Keys    [3]httpsig.Key
+	Keys    [4]httpsig.Key
 	Request *http.Request
 	Inbox   string
 }
@@ -92,11 +93,11 @@ func (q *Queue) ProcessBatch(ctx context.Context) (int, error) {
 	slog.Debug("Polling delivery queue")
 
 	rows, err := dbx.QueryCollectCountIgnore[struct {
-		DeliveryAttempts                        int
-		Activity                                ap.Activity
-		RawActivity                             string
-		Actor                                   ap.Actor
-		RsaPrivKeyDer, Ed25519Seed, MLDSA44Seed []byte
+		DeliveryAttempts                                          int
+		Activity                                                  ap.Activity
+		RawActivity                                               string
+		Actor                                                     ap.Actor
+		RsaPrivKeyDer, Ed25519Seed, MLDSA44Seed, SLHDSA128PrivKey []byte
 	}](
 		ctx,
 		q.DB,
@@ -105,7 +106,7 @@ func (q *Queue) ProcessBatch(ctx context.Context) (int, error) {
 			slog.Error("Failed to fetch post to deliver", "error", err)
 			return true
 		},
-		`select outbox.attempts, json(outbox.activity) as x, json(outbox.activity) as y, json(persons.actor), persons.rsaprivkey, persons.ed25519seed, persons.mldsa44seed from
+		`select outbox.attempts, json(outbox.activity) as x, json(outbox.activity) as y, json(persons.actor), persons.rsaprivkey, persons.ed25519seed, persons.mldsa44seed, persons.slhdsa128privkey from
 		outbox
 		join persons
 		on
@@ -182,10 +183,17 @@ func (q *Queue) ProcessBatch(ctx context.Context) (int, error) {
 			continue
 		}
 
-		keys := [3]httpsig.Key{
+		slhdsa128Priv := slhdsa.PrivateKey{ID: slhdsa.SHA2_128s}
+		if err := slhdsa128Priv.UnmarshalBinary(row.SLHDSA128PrivKey); err != nil {
+			slog.Error("Failed to parse SLH-DSA-128 private key", "error", err)
+			continue
+		}
+
+		keys := [4]httpsig.Key{
 			{ID: row.Actor.PublicKey.ID, PrivateKey: rsaPrivKey},
 			{ID: row.Actor.AssertionMethod[0].ID, PrivateKey: ed25519.NewKeyFromSeed(row.Ed25519Seed)},
 			{ID: row.Actor.AssertionMethod[1].ID, PrivateKey: mldsa44Priv},
+			{ID: row.Actor.AssertionMethod[2].ID, PrivateKey: slhdsa128Priv},
 		}
 
 		if _, err := q.DB.ExecContext(
@@ -326,7 +334,7 @@ func (q *Queue) consume(ctx context.Context, requests <-chan *deliveryTask, even
 func (q *Queue) queueTask(
 	ctx context.Context,
 	job deliveryJob,
-	keys [3]httpsig.Key,
+	keys [4]httpsig.Key,
 	inbox, contentLength string,
 	followers *partialFollowers,
 	tasks []chan *deliveryTask,
@@ -369,7 +377,7 @@ func (q *Queue) queueTask(
 func (q *Queue) queueTasks(
 	ctx context.Context,
 	job deliveryJob,
-	keys [3]httpsig.Key,
+	keys [4]httpsig.Key,
 	followers *partialFollowers,
 	tasks []chan *deliveryTask,
 	events chan<- deliveryEvent,

@@ -49,7 +49,7 @@ type server struct {
 	Alice        *ap.Actor
 	Bob          *ap.Actor
 	Carol        *ap.Actor
-	AppActorKeys [3]httpsig.Key
+	AppActorKeys [4]httpsig.Key
 }
 
 func newTestServer(t *testing.T) *server {
