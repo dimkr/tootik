@@ -55,8 +55,6 @@ func EncodeMLDSA44PublicKey(key *mldsa.PublicKey) string {
 }
 
 // EncodeSLHDSAPrivateKey encodes a SLH-DSA-SHA2-128s private key.
-//
-// circl's MarshalBinary returns an error, but it cannot fail for a valid key, because it only appends fixed-size fields.
 func EncodeSLHDSAPrivateKey(key slhdsa.PrivateKey) string {
 	b, err := key.MarshalBinary()
 	if err != nil {
@@ -67,8 +65,6 @@ func EncodeSLHDSAPrivateKey(key slhdsa.PrivateKey) string {
 }
 
 // EncodeSLHDSAPublicKey encodes a SLH-DSA-SHA2-128s public key.
-//
-// circl's MarshalBinary returns an error, but it cannot fail for a valid key, because it only appends fixed-size fields.
 func EncodeSLHDSAPublicKey(key slhdsa.PublicKey) string {
 	b, err := key.MarshalBinary()
 	if err != nil {
