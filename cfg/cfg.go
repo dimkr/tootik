@@ -38,6 +38,8 @@ type Config struct {
 	CertificateApprovalTimeout         time.Duration
 	UserNameRegex                      string
 	CompiledUserNameRegex              *regexp.Regexp `json:"-"`
+	UserSuppliedKeyRegex               string
+	CompiledUserSuppliedKeyRegex       *regexp.Regexp `json:"-"`
 	ForbiddenUserNameRegex             string
 	CompiledForbiddenUserNameRegex     *regexp.Regexp `json:"-"`
 	EnableNonPortableActorRegistration bool
@@ -176,6 +178,12 @@ func (c *Config) FillDefaults() {
 	}
 
 	c.CompiledUserNameRegex = regexp.MustCompile(c.UserNameRegex)
+
+	if c.UserSuppliedKeyRegex == "" {
+		c.UserSuppliedKeyRegex = `^(uoC[A-Za-z0-9_-]{44}|ukC[A-Za-z0-9_-]{1000}[A-Za-z0-9_-]{750})$`
+	}
+
+	c.CompiledUserSuppliedKeyRegex = regexp.MustCompile(c.UserSuppliedKeyRegex)
 
 	if c.ForbiddenUserNameRegex == "" {
 		c.ForbiddenUserNameRegex = `^(actor|nobody|root|localhost|ip6-.*|.*(admin|tootik).*)$`

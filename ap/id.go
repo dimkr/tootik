@@ -37,12 +37,12 @@ const (
 	SLHDSA128PubBase64 = `uoC[A-Za-z0-9_-]{44}`
 
 	// PortableActorPubPattern matches public keys in portable actor did:key DIDs.
-	PortableActorPubPattern = ed25519PubBase58 + `|` + MLDSA44PubBase64 + `|` + SLHDSA128PubBase64
+	PortableActorPubPattern = ed25519PubBase58 + `|` + SLHDSA128PubBase64 + `|` + MLDSA44PubBase64
 )
 
 var (
 	// KeyRegex matches any Multibase-encoded public key.
-	KeyRegex = regexp.MustCompile(`\b(` + PortableActorPubPattern + `|` + ed25519PubBase64 + `|` + mldsa44PubBase58 + `|` + slhdsa128PubBase58 + `)(?:[\/#?]|$)`)
+	KeyRegex = regexp.MustCompile(`\b(` + PortableActorPubPattern + `|` + ed25519PubBase64 + `|` + slhdsa128PubBase58 + `|` + mldsa44PubBase58 + `)(?:[\/#?]|$)`)
 
 	// GatewayURLRegex matches an https:// gateway URL.
 	GatewayURLRegex = regexp.MustCompile(`^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+\/\.well-known\/apgateway\/did:key:(` + PortableActorPubPattern + `)([\/#?].*|$)`)

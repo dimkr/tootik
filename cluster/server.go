@@ -142,6 +142,7 @@ func NewServer(t T, domain string, client fed.Client) *Server {
 	cfg.MinActorAge = 0
 	cfg.RegistrationInterval = 0
 	cfg.CompiledUserNameRegex = regexp.MustCompile(`^[a-zA-Z0-9-_]{3,32}$`)
+	cfg.CompiledUserSuppliedKeyRegex = regexp.MustCompile(``)
 	cfg.PostThrottleUnit = 0
 	cfg.EditThrottleUnit = 0
 	cfg.ShareThrottleUnit = 0

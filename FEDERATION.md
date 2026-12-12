@@ -176,7 +176,7 @@ All portable actors have RSA, Ed25519, ML-DSA-44 and SLH-DSA-SHA2-128s keys. By 
 
 Both SLH-DSA and ML-DSA DIDs may hinder interoperability, since they are forbidden by [FEP-ef61](https://codeberg.org/fediverse/fep/src/branch/main/fep/ef61/fep-ef61.md) at the time of writing. Both algorithms produce very large signatures.
 
-Despite the interoperability concerns, tootik defaults to SLH-DSA since v0.26.0.
+Despite the interoperability concerns, since v0.26.0, tootik defaults to SLH-DSA and rejects user-supplied Ed25519 keys (see `CompiledUserSuppliedKeyRegex`).
 
 Actors with SLH-DSA-SHA2-128s DIDs (`did:key:uoC...`) use [`slhdsa128-jcs-2024`](https://www.w3.org/TR/vc-di-quantum-resistant-1.0/#cryptosuite-slhdsa128-jcs-2024) integrity proofs. All objects associated with them have reasonably sized IDs, but proofs contain huge signatures.
 

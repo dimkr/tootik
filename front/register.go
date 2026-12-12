@@ -119,6 +119,12 @@ func (h *Handler) register(w text.Writer, r *Request, args ...string) {
 		}
 
 	default:
+		if !h.Config.CompiledUserSuppliedKeyRegex.MatchString(r.URL.RawQuery) {
+			r.Log.Warn("Forbidden private key", "name", userName)
+			w.Status(40, "Invalid key")
+			return
+		}
+
 		key, err := data.DecodePrivateKey(r.URL.RawQuery)
 		if err != nil {
 			r.Log.Warn("Failed to decode private key", "name", userName, "error", err)
