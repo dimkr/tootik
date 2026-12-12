@@ -121,7 +121,7 @@ func (h *Handler) register(w text.Writer, r *Request, args ...string) {
 	default:
 		if !h.Config.CompiledUserSuppliedKeyRegex.MatchString(r.URL.RawQuery) {
 			r.Log.Warn("Forbidden private key", "name", userName)
-			w.Status(40, "Invalid key")
+			w.Status(40, "Forbidden key")
 			return
 		}
 
