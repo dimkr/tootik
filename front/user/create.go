@@ -202,47 +202,71 @@ func CreatePortableWithKey(
 		slhdsa128Priv slhdsa.PrivateKey
 		slhdsa128Pub  slhdsa.PublicKey
 
-		didKeyMultibase string
+		ed25519PubMultibase, mldsa44PubMultibase, slhdsa128PubMultibase, didKeyMultibase string
 	)
 
 	switch v := priv.(type) {
 	case slhdsa.PrivateKey:
-		slhdsa128Priv = v
-		slhdsa128Pub = v.PublicKey()
-		didKeyMultibase = data.EncodeSLHDSAPublicKey(slhdsa128Pub)
-
-	case *mldsa.PrivateKey:
-		mldsa44Priv = v
-		didKeyMultibase = data.EncodeMLDSA44PublicKey(v.PublicKey())
-
-	case ed25519.PrivateKey:
-		ed25519Priv = v
-		ed25519Pub = v.Public().(ed25519.PublicKey)
-		didKeyMultibase = data.EncodeEd25519PublicKey(ed25519Pub)
-
-	default:
-		return nil, [4]httpsig.Key{}, fmt.Errorf("unsupported key type: %T", priv)
-	}
-
-	if ed25519Priv == nil {
 		ed25519Pub, ed25519Priv, err = ed25519.GenerateKey(nil)
 		if err != nil {
 			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate Ed25519 key pair: %w", err)
 		}
-	}
 
-	if mldsa44Priv == nil {
 		mldsa44Priv, err = mldsa.GenerateKey(mldsa.MLDSA44())
 		if err != nil {
 			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate ML-DSA-44 key pair: %w", err)
 		}
-	}
 
-	if !slhdsa128Priv.ID.IsValid() {
+		slhdsa128Priv = v
+		slhdsa128Pub = v.Public().(slhdsa.PublicKey)
+
+		ed25519PubMultibase = data.EncodeEd25519PublicKey(ed25519Pub)
+		mldsa44PubMultibase = data.EncodeMLDSA44PublicKey(mldsa44Priv.PublicKey())
+		slhdsa128PubMultibase = data.EncodeSLHDSAPublicKey(slhdsa128Pub)
+
+		didKeyMultibase = slhdsa128PubMultibase
+
+	case *mldsa.PrivateKey:
+		ed25519Pub, ed25519Priv, err = ed25519.GenerateKey(nil)
+		if err != nil {
+			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate Ed25519 key pair: %w", err)
+		}
+
 		slhdsa128Pub, slhdsa128Priv, err = slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
 		if err != nil {
 			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate SLH-DSA key pair: %w", err)
 		}
+
+		mldsa44Priv = v
+
+		ed25519PubMultibase = data.EncodeEd25519PublicKey(ed25519Pub)
+		mldsa44PubMultibase = data.EncodeMLDSA44PublicKey(mldsa44Priv.PublicKey())
+		slhdsa128PubMultibase = data.EncodeSLHDSAPublicKey(slhdsa128Pub)
+
+		didKeyMultibase = mldsa44PubMultibase
+
+	case ed25519.PrivateKey:
+		mldsa44Priv, err = mldsa.GenerateKey(mldsa.MLDSA44())
+		if err != nil {
+			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate ML-DSA-44 key pair: %w", err)
+		}
+
+		slhdsa128Pub, slhdsa128Priv, err = slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+		if err != nil {
+			return nil, [4]httpsig.Key{}, fmt.Errorf("failed to generate SLH-DSA key pair: %w", err)
+		}
+
+		ed25519Priv = v
+		ed25519Pub = v.Public().(ed25519.PublicKey)
+
+		ed25519PubMultibase = data.EncodeEd25519PublicKey(ed25519Pub)
+		mldsa44PubMultibase = data.EncodeMLDSA44PublicKey(mldsa44Priv.PublicKey())
+		slhdsa128PubMultibase = data.EncodeSLHDSAPublicKey(slhdsa128Pub)
+
+		didKeyMultibase = ed25519PubMultibase
+
+	default:
+		return nil, [4]httpsig.Key{}, fmt.Errorf("unsupported key type: %T", priv)
 	}
 
 	rsaPriv, rsaPubPem, err := generateRSAKey()
@@ -281,19 +305,19 @@ func CreatePortableWithKey(
 				ID:                 id + "#ed25519-key",
 				Type:               "Multikey",
 				Controller:         id,
-				PublicKeyMultibase: data.EncodeEd25519PublicKey(ed25519Pub),
+				PublicKeyMultibase: ed25519PubMultibase,
 			},
 			{
 				ID:                 id + "#ml-dsa-44-key",
 				Type:               "Multikey",
 				Controller:         id,
-				PublicKeyMultibase: data.EncodeMLDSA44PublicKey(mldsa44Priv.PublicKey()),
+				PublicKeyMultibase: mldsa44PubMultibase,
 			},
 			{
 				ID:                 id + "#slh-dsa-128-key",
 				Type:               "Multikey",
 				Controller:         id,
-				PublicKeyMultibase: data.EncodeSLHDSAPublicKey(slhdsa128Pub),
+				PublicKeyMultibase: slhdsa128PubMultibase,
 			},
 		},
 	}
