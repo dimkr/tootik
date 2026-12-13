@@ -66,7 +66,7 @@ This makes tootik lightweight, private and accessible:
 * Users can follow each other to see non-public posts
   * With support for manual approval of follow requests
   * With support for [Mastodon's follower synchronization mechanism](https://docs.joinmastodon.org/spec/activitypub/#follower-synchronization-mechanism), aka [FEP-8fcf](https://codeberg.org/fediverse/fep/src/branch/main/fep/8fcf/fep-8fcf.md)
-* [FEP-ef61](https://codeberg.org/fediverse/fep/src/branch/main/fep/ef61/fep-ef61.md) portable accounts
+* Portable accounts, using a [PQC](https://www.w3.org/TR/vc-di-quantum-resistant-1.0/#Algorithms) variant of [FEP-ef61](https://codeberg.org/fediverse/fep/src/branch/main/fep/ef61/fep-ef61.md)
   * Accounts on different servers use one SLH-DSA-SHA2-128s or ML-DSA-44 keypair
   * User activity is replicated across all servers
 * Multi-choice polls
