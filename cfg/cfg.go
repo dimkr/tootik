@@ -181,7 +181,7 @@ func (c *Config) FillDefaults() {
 	c.CompiledUserNameRegex = regexp.MustCompile(c.UserNameRegex)
 
 	if c.UserSuppliedKeyRegex == "" {
-		c.UserSuppliedKeyRegex = `^(uoC[A-Za-z0-9_-]{44}|ukC[A-Za-z0-9_-]{1000}[A-Za-z0-9_-]{750})$`
+		c.UserSuppliedKeyRegex = `^(unS[A-Za-z0-9_-]{86}|umi[A-Za-z0-9_-]{44})$`
 	}
 
 	c.CompiledUserSuppliedKeyRegex = regexp.MustCompile(c.UserSuppliedKeyRegex)
