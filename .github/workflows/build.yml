@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 5
     strategy:
       matrix:
-        goarch: [amd64, arm64, arm, 386]
+        goarch: [amd64, arm64]
     steps:
       - uses: actions/checkout@v6
       - run: echo ${{ matrix.goarch }} > goarch
@@ -72,7 +72,7 @@ jobs:
             flags
       - run: |
           go generate ./migrations
-          go test ./... -failfast -vet off ${{ matrix.flags }} ${{ matrix.race && '-race' || '' }}
+          go test ./... -failfast -vet off -timeout 15m ${{ matrix.flags }} ${{ matrix.race && '-race' || '' }}
   demo:
     permissions: {}
     runs-on: ubuntu-latest

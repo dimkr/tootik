@@ -44,5 +44,5 @@ type Request struct {
 	User *ap.Actor
 
 	// Keys optionally specifies the signing keys associated with User.
-	Keys [3]httpsig.Key
+	Keys [4]httpsig.Key
 }
