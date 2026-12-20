@@ -26,7 +26,6 @@ import (
 	"time"
 
 	"github.com/btcsuite/btcutil/base58"
-	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/data"
 	"github.com/dimkr/tootik/front/text/gmi"
@@ -209,15 +208,15 @@ func TestCluster_InvalidSignature(t *testing.T) {
 func TestCluster_UnsupportedProofPortableActor(t *testing.T) {
 	cluster := NewCluster(t, "a.localdomain", "b.localdomain", "c.localdomain")
 
-	pub, priv, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	pub, priv, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatalf("Failed to generate key: %v", err)
 	}
-	registerPortable := "/users/register?" + data.EncodeSLHDSAPrivateKey(priv)
+	registerPortable := "/users/register?" + data.EncodeEd25519PrivateKey(priv)
 
-	pubBase64 := data.EncodeSLHDSAPublicKey(pub)
+	pubBase68 := data.EncodeEd25519PublicKey(pub)
 
-	did := "did:key:" + pubBase64
+	did := "did:key:" + pubBase68
 
 	alice := cluster["a.localdomain"].Handle(aliceKeypair, registerPortable).OK()
 	bob := cluster["b.localdomain"].Register(bobKeypair).OK()
@@ -263,7 +262,7 @@ func TestCluster_UnsupportedProofPortableActor(t *testing.T) {
 		},
 	}
 
-	create.Proof, err = proof.Create(httpsig.Key{ID: actorID + "#slh-dsa-128-key", PrivateKey: priv}, create)
+	create.Proof, err = proof.Create(httpsig.Key{ID: actorID + "#ed25519-key", PrivateKey: priv}, create)
 	if err != nil {
 		t.Fatalf("Failed to generate proof: %v", err)
 	}
@@ -288,7 +287,7 @@ func TestCluster_UnsupportedProofPortableActor(t *testing.T) {
 		t.Fatalf("Unexpected status code: %d", w.StatusCode)
 	}
 
-	if s := w.Body.String(); s != fmt.Sprintf("{\"error\":\"failed to verify proof using %s#%s: invalid type: abcd\"}\n", did, pubBase64) {
+	if s := w.Body.String(); s != fmt.Sprintf("{\"error\":\"failed to verify proof using %s#%s: invalid type: abcd\"}\n", did, pubBase68) {
 		t.Fatalf("Unexpected HTTP response body: %s", s)
 	}
 
