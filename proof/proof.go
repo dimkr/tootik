@@ -38,6 +38,8 @@ import (
 	"github.com/gowebpki/jcs"
 )
 
+var ErrInvalidSignature = errors.New("invalid signature")
+
 func normalizeJSON(v any) ([]byte, error) {
 	j, err := json.Marshal(v)
 	if err != nil {
@@ -153,6 +155,8 @@ func Add(key httpsig.Key, now time.Time, raw []byte) ([]byte, error) {
 }
 
 // Verify verifies an integrity proof.
+//
+// It fails with [ErrInvalidSignature] when the signature is invalid.
 func Verify(key crypto.PublicKey, proof ap.Proof, context any, raw []byte) error {
 	if proof.Type != "DataIntegrityProof" {
 		return errors.New("invalid type: " + proof.Type)
@@ -217,7 +221,7 @@ func Verify(key crypto.PublicKey, proof ap.Proof, context any, raw []byte) error
 		}
 
 		if !ed25519.Verify(edKey, append(cfgHash[:], docHash[:]...), base58.Decode(proof.Value[1:])) {
-			return errors.New("proof verification failed")
+			return ErrInvalidSignature
 		}
 
 	case "mldsa44-jcs-2024":
@@ -236,7 +240,7 @@ func Verify(key crypto.PublicKey, proof ap.Proof, context any, raw []byte) error
 		}
 
 		if err := mldsa.Verify(mlKey, append(cfgHash[:], docHash[:]...), sig, nil); err != nil {
-			return fmt.Errorf("proof verification failed: %w", err)
+			return fmt.Errorf("%w: %w", ErrInvalidSignature, err)
 		}
 	}
 
