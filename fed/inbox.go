@@ -207,52 +207,69 @@ func (l *Listener) doHandleInbox(w http.ResponseWriter, r *http.Request, keys [3
 		flags |= ap.Offline
 	}
 
+	denyProof := func(w http.ResponseWriter, err string) {
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{"error": err})
+	}
+
 	var sender *ap.Actor
 	var sig *httpsig.Signature
 	if activity.Proof != (ap.Proof{}) {
 		// if activity has an integrity proof, pretend it was sent by its actor even if forwarded by another
 		sender, err = l.verifyProof(r.Context(), &activity, rawActivity, flags, keys)
-		if err != nil {
-			slog.Warn("Failed to verify integrity proof", "activity", &activity, "proof", &activity.Proof, "error", err)
-			w.WriteHeader(http.StatusUnauthorized)
-			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
-			return
+		if err == nil {
+			goto valid
 		}
-	} else if ap.IsPortable(activity.ID) {
-		slog.Warn("Portable activity has no integrity proof", "activity", &activity)
-		w.WriteHeader(http.StatusUnauthorized)
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"error": "integrity proof is required"})
-		return
-	} else {
-		sig, sender, err = l.verifyRequest(r, rawActivity, flags, keys)
-		if err != nil {
-			if errors.Is(err, ErrActorGone) {
-				w.WriteHeader(http.StatusAccepted)
-				return
-			}
 
-			if errors.Is(err, ErrActorNotCached) {
-				slog.Debug("Ignoring Delete activity for unknown actor", "error", err)
-				w.WriteHeader(http.StatusAccepted)
-				return
-			}
+		slog.Warn("Failed to verify integrity proof", "activity", &activity, "proof", &activity.Proof, "error", err)
 
-			if errors.Is(err, ErrBlockedDomain) {
-				slog.Debug("Failed to verify activity", "activity", &activity, "error", err)
-			} else {
-				slog.Warn("Failed to verify activity", "activity", &activity, "error", err)
-			}
-
-			w.WriteHeader(http.StatusUnauthorized)
-			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
-
+		/*
+			if a valid proof is mandatory (because it's a portable activity), request is cancelled or the signature is
+			invalid, don't fall back to verification of the HTTP signature
+		*/
+		if ap.IsPortable(activity.ID) ||
+			errors.Is(err, context.Canceled) ||
+			errors.Is(err, context.DeadlineExceeded) ||
+			errors.Is(err, proof.ErrInvalidSignature) {
+			denyProof(w, err.Error())
 			return
 		}
 	}
 
+	if ap.IsPortable(activity.ID) {
+		slog.Warn("Portable activity has no integrity proof", "activity", &activity)
+		denyProof(w, "integrity proof is required")
+		return
+	}
+
+	sig, sender, err = l.verifyRequest(r, rawActivity, flags, keys)
+	if err != nil {
+		if errors.Is(err, ErrActorGone) {
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
+
+		if errors.Is(err, ErrActorNotCached) {
+			slog.Debug("Ignoring Delete activity for unknown actor", "error", err)
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
+
+		if errors.Is(err, ErrBlockedDomain) {
+			slog.Debug("Failed to verify activity", "activity", &activity, "error", err)
+		} else {
+			slog.Warn("Failed to verify activity", "activity", &activity, "error", err)
+		}
+
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
+
+		return
+	}
+
+valid:
 	/*
 		we have 4 activities:
 		1. the one we received, in its JSON form (rawActivity): we need it in case we're going to forward it
