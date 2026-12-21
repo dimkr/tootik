@@ -501,6 +501,16 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [4]httpsig.Key, host, pr
 		}
 	}
 
+	if actor.ID != profile {
+		if u, err := url.Parse(actor.ID); err != nil {
+			return nil, cachedActor, fmt.Errorf("failed to parse ID %s: %w", actor.ID, err)
+		} else if u.Host != req.Host {
+			return nil, cachedActor, fmt.Errorf("ID %s origin is not %s", actor.ID, req.Host)
+		} else if !data.IsIDValid(u) {
+			return nil, cachedActor, fmt.Errorf("%w: %s", ErrInvalidID, actor.ID)
+		}
+	}
+
 	if u, err := url.Parse(actor.Inbox); err != nil {
 		return nil, cachedActor, fmt.Errorf("failed to parse inbox %s: %w", actor.Inbox, err)
 	} else if u.Host != req.Host {
@@ -523,25 +533,31 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [4]httpsig.Key, host, pr
 	}
 
 	if keyOrigin, err := ap.Origin(actor.PublicKey.ID); err != nil {
-		slog.Debug("Failed to parse public key ID", "actor", actor.ID, "key", actor.PublicKey.ID, "error", err)
+		return nil, cachedActor, fmt.Errorf("failed to parse public key ID %s: %w", actor.PublicKey.ID, err)
 	} else if keyOrigin == actorOrigin {
 		keyIDs[actor.PublicKey.ID] = struct{}{}
 	} else {
-		slog.Warn("Public key ID belongs to a different host", "actor", actor.ID, "key", actor.PublicKey.ID)
+		return nil, cachedActor, fmt.Errorf("public key %s origin %s does not match %s: %w", actor.PublicKey.ID, keyOrigin, actorOrigin, ErrInvalidHost)
+	}
+
+	if actor.PublicKey.Owner != actor.ID {
+		return nil, nil, fmt.Errorf("public key %s belongs to %s, not %s", actor.PublicKey.ID, actor.PublicKey.Owner, actor.ID)
 	}
 
 	for _, method := range actor.AssertionMethod {
 		if method.Type != "Multikey" {
 			continue
+		} else if method.Controller != actor.ID {
+			continue
 		}
 
 		if methodOrigin, err := ap.Origin(method.ID); err != nil {
-			slog.Debug("Failed to parse assertion method ID", "actor", actor.ID, "key", method.ID, "error", err)
-		} else if methodOrigin == actorOrigin {
-			keyIDs[method.ID] = struct{}{}
-		} else {
-			slog.Warn("Assertion method ID belongs to a different host", "actor", actor.ID, "key", method.ID)
+			return nil, cachedActor, fmt.Errorf("failed to parse assertion method ID %s: %w", method.ID, err)
+		} else if methodOrigin != actorOrigin {
+			return nil, cachedActor, fmt.Errorf("assertion method %s origin %s does not match %s: %w", method.ID, methodOrigin, actorOrigin, ErrInvalidHost)
 		}
+
+		keyIDs[method.ID] = struct{}{}
 	}
 
 	if m := ap.GatewayURLRegex.FindStringSubmatch(actor.ID); m != nil {
