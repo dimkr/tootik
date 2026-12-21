@@ -25,12 +25,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"time"
 
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/cfg"
-	"github.com/dimkr/tootik/data"
 	"github.com/dimkr/tootik/inbox/note"
 	"github.com/dimkr/tootik/proof"
 )
@@ -44,15 +42,6 @@ type Inbox struct {
 var ErrActivityTooNested = errors.New("exceeded activity depth limit")
 
 func (inbox *Inbox) processCreateActivity(ctx context.Context, tx *sql.Tx, sender *ap.Actor, activity *ap.Activity, rawActivity string, post *ap.Object, shared bool) error {
-	u, err := url.Parse(post.ID)
-	if err != nil {
-		return fmt.Errorf("failed to parse post ID %s: %w", post.ID, err)
-	}
-
-	if !data.IsIDValid(u) {
-		return fmt.Errorf("received invalid post ID: %s", post.ID)
-	}
-
 	if len(post.To.OrderedMap)+len(post.CC.OrderedMap) > inbox.Config.MaxRecipients {
 		slog.Warn("Post has too many recipients", "activity", activity, "to", len(post.To.OrderedMap), "cc", len(post.CC.OrderedMap))
 		return nil
