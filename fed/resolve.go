@@ -530,14 +530,12 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [3]httpsig.Key, host, pr
 
 	keyIDs := make(map[string]struct{}, 2)
 
-	if actor.PublicKey.ID != profile {
-		if keyOrigin, keyHost, err := ap.Origins(actor.PublicKey.ID); err != nil {
-			return nil, cachedActor, fmt.Errorf("failed to parse public key ID %s: %w", actor.PublicKey.ID, err)
-		} else if keyOrigin != actorOrigin {
-			return nil, cachedActor, fmt.Errorf("public key %s origin %s does not match %s: %w", actor.PublicKey.ID, keyOrigin, actorOrigin, ErrInvalidHost)
-		} else if keyHost != actorHost {
-			return nil, cachedActor, fmt.Errorf("public key %s host %s does not match %s: %w", actor.PublicKey.ID, keyHost, actorHost, ErrInvalidHost)
-		}
+	if keyOrigin, keyHost, err := ap.Origins(actor.PublicKey.ID); err != nil {
+		return nil, cachedActor, fmt.Errorf("failed to parse public key ID %s: %w", actor.PublicKey.ID, err)
+	} else if keyOrigin != actorOrigin {
+		return nil, cachedActor, fmt.Errorf("public key %s origin %s does not match %s: %w", actor.PublicKey.ID, keyOrigin, actorOrigin, ErrInvalidHost)
+	} else if keyHost != actorHost {
+		return nil, cachedActor, fmt.Errorf("public key %s host %s does not match %s: %w", actor.PublicKey.ID, keyHost, actorHost, ErrInvalidHost)
 	}
 
 	if actor.PublicKey.Owner != actor.ID {
