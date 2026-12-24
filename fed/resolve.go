@@ -501,47 +501,59 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [3]httpsig.Key, host, pr
 		}
 	}
 
-	if u, err := url.Parse(actor.Inbox); err != nil {
+	actorOrigin, actorHost, err := ap.Origins(actor.ID)
+	if err != nil {
+		return nil, cachedActor, fmt.Errorf("failed to get %s origins: %w", actor.ID, err)
+	}
+
+	if actorHost != req.Host {
+		return nil, cachedActor, fmt.Errorf("ID %s host is not %s", actor.ID, req.Host)
+	}
+
+	if inboxOrigin, inboxHost, err := ap.Origins(actor.Inbox); err != nil {
 		return nil, cachedActor, fmt.Errorf("failed to parse inbox %s: %w", actor.Inbox, err)
-	} else if u.Host != req.Host {
-		return nil, cachedActor, fmt.Errorf("inbox %s origin is not %s", actor.Inbox, req.Host)
+	} else if inboxOrigin != actorOrigin {
+		return nil, cachedActor, fmt.Errorf("inbox %s origin is not %s", inboxOrigin, actorOrigin)
+	} else if inboxHost != actorHost {
+		return nil, cachedActor, fmt.Errorf("inbox %s host is not %s", actor.Inbox, actorHost)
 	}
 
 	if sharedInbox, ok := actor.Endpoints["sharedInbox"]; ok {
-		if u, err := url.Parse(sharedInbox); err != nil {
+		if sharedInboxOrigin, sharedInboxHost, err := ap.Origins(sharedInbox); err != nil {
 			return nil, cachedActor, fmt.Errorf("failed to parse shared inbox %s: %w", sharedInbox, err)
-		} else if u.Host != req.Host {
-			return nil, cachedActor, fmt.Errorf("shared inbox %s origin is not %s", sharedInbox, req.Host)
+		} else if sharedInboxHost != actorHost {
+			return nil, cachedActor, fmt.Errorf("shared inbox %s host is not %s", sharedInbox, actorHost)
+		} else if sharedInboxOrigin != actorOrigin {
+			return nil, cachedActor, fmt.Errorf("shared inbox %s origin is not %s", sharedInbox, actorOrigin)
 		}
 	}
 
 	keyIDs := make(map[string]struct{}, 2)
 
-	actorOrigin, err := ap.Origin(actor.ID)
-	if err != nil {
-		return nil, cachedActor, fmt.Errorf("failed to get %s origin: %w", actor.ID, err)
+	if keyOrigin, keyHost, err := ap.Origins(actor.PublicKey.ID); err != nil {
+		return nil, cachedActor, fmt.Errorf("failed to parse public key ID %s: %w", actor.PublicKey.ID, err)
+	} else if keyOrigin != actorOrigin {
+		return nil, cachedActor, fmt.Errorf("public key %s origin %s does not match %s: %w", actor.PublicKey.ID, keyOrigin, actorOrigin, ErrInvalidHost)
+	} else if keyHost != actorHost {
+		return nil, cachedActor, fmt.Errorf("public key %s host %s does not match %s: %w", actor.PublicKey.ID, keyHost, actorHost, ErrInvalidHost)
 	}
 
-	if keyOrigin, err := ap.Origin(actor.PublicKey.ID); err != nil {
-		slog.Debug("Failed to parse public key ID", "actor", actor.ID, "key", actor.PublicKey.ID, "error", err)
-	} else if keyOrigin == actorOrigin {
-		keyIDs[actor.PublicKey.ID] = struct{}{}
-	} else {
-		slog.Warn("Public key ID belongs to a different host", "actor", actor.ID, "key", actor.PublicKey.ID)
-	}
+	keyIDs[actor.PublicKey.ID] = struct{}{}
 
 	for _, method := range actor.AssertionMethod {
 		if method.Type != "Multikey" {
 			continue
 		}
 
-		if methodOrigin, err := ap.Origin(method.ID); err != nil {
-			slog.Debug("Failed to parse assertion method ID", "actor", actor.ID, "key", method.ID, "error", err)
-		} else if methodOrigin == actorOrigin {
-			keyIDs[method.ID] = struct{}{}
-		} else {
-			slog.Warn("Assertion method ID belongs to a different host", "actor", actor.ID, "key", method.ID)
+		if methodOrigin, methodHost, err := ap.Origins(method.ID); err != nil {
+			return nil, cachedActor, fmt.Errorf("failed to parse assertion method ID %s: %w", method.ID, err)
+		} else if methodOrigin != actorOrigin {
+			return nil, cachedActor, fmt.Errorf("assertion method %s origin %s does not match %s: %w", method.ID, methodOrigin, actorOrigin, ErrInvalidHost)
+		} else if methodHost != actorHost {
+			return nil, cachedActor, fmt.Errorf("assertion method %s origin %s does not match %s: %w", method.ID, methodOrigin, actorOrigin, ErrInvalidHost)
 		}
+
+		keyIDs[method.ID] = struct{}{}
 	}
 
 	if m := ap.GatewayURLRegex.FindStringSubmatch(actor.ID); m != nil {
@@ -590,7 +602,7 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [3]httpsig.Key, host, pr
 		if _, err = tx.ExecContext(
 			ctx,
 			`INSERT INTO servers (host, capabilities) VALUES ($1, $2) ON CONFLICT(host) DO UPDATE SET capabilities = capabilities | $2, updated = UNIXEPOCH() WHERE capabilities | $2 != capabilities`,
-			req.Host,
+			actorHost,
 			capabilities,
 		); err != nil {
 			return nil, cachedActor, fmt.Errorf("failed to cache %s: %w", actor.ID, err)

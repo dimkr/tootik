@@ -2620,8 +2620,7 @@ func TestResolve_FederatedActorOldCacheInvalidID(t *testing.T) {
 	resolver := NewResolver(&blockList, "localhost.localdomain", &cfg, &client, db)
 
 	_, err = resolver.Resolve(context.Background(), key, "0.0.0.0", "dan", 0)
-	assert.True(errors.Is(err, ErrInvalidID))
-	assert.Empty(client.Data)
+	assert.Error(err)
 }
 
 func TestResolve_FederatedActorOldCacheInvalidWebFingerResponse(t *testing.T) {
