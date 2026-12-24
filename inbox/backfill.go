@@ -205,19 +205,23 @@ func (q *Queue) fetchPost(ctx context.Context, id string) (*ap.Object, error) {
 		return nil, err
 	}
 
-	if ap.IsPortable(post.ID) {
+	if suffix, ok := strings.CutPrefix(origin, "did:key:"); ok {
+		if post.Proof == (ap.Proof{}) {
+			return nil, fmt.Errorf("no proof in %s by %s", post.ID, post.AttributedTo)
+		}
+
 		m := ap.KeyRegex.FindStringSubmatch(post.Proof.VerificationMethod)
 		if m == nil {
-			return nil, fmt.Errorf("%s does not contain a public key", post.Proof.VerificationMethod)
+			return nil, fmt.Errorf("proof using %s in post by %s", post.Proof.VerificationMethod, post.AttributedTo)
 		}
 
-		if suffix, ok := strings.CutPrefix(origin, "did:key:"); !ok || suffix != m[1] {
-			return nil, fmt.Errorf("key %s does not belong to %s", m[1], origin)
+		if m[1] != suffix {
+			return nil, fmt.Errorf("key %s is not %s", m[1], suffix)
 		}
 
-		publicKey, err := data.DecodePublicKey(m[1])
+		publicKey, err := data.DecodePublicKey(suffix)
 		if err != nil {
-			return nil, fmt.Errorf("failed to verify proof using %s: %w", post.Proof.VerificationMethod, err)
+			return nil, fmt.Errorf("failed to decode key %s to verify proof: %w", post.Proof.VerificationMethod, err)
 		}
 
 		if err := proof.Verify(publicKey, post.Proof, post.Context, body); err != nil {
