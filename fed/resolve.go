@@ -560,7 +560,7 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [3]httpsig.Key, host, pr
 		if method.Type != "Multikey" {
 			continue
 		} else if method.Controller != actor.ID {
-			continue
+			return nil, nil, fmt.Errorf("assertion method %s belongs to %s, not %s", method.ID, method.Controller, actor.ID)
 		}
 
 		if methodOrigin, methodHost, err := ap.Origins(method.ID); err != nil {
