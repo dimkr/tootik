@@ -48,7 +48,7 @@ type Server struct {
 	Config       *cfg.Config
 	DB           *sql.DB
 	Resolver     *fed.Resolver
-	AppActorKeys [3]httpsig.Key
+	AppActorKeys [4]httpsig.Key
 	Frontend     gemini.Listener
 	Cache        *sync.Map
 	Backend      http.Handler
@@ -135,13 +135,14 @@ func createDB(ctx context.Context, t T, domain, path string, cfg *cfg.Config) (*
 	return db, err
 }
 
-func NewServer(t T, domain string, client fed.Client) *Server {
+var cfgDefaults = sync.OnceValue(func() cfg.Config {
 	var cfg cfg.Config
 
 	cfg.FillDefaults()
 	cfg.MinActorAge = 0
 	cfg.RegistrationInterval = 0
 	cfg.CompiledUserNameRegex = regexp.MustCompile(`^[a-zA-Z0-9-_]{3,32}$`)
+	cfg.CompiledUserSuppliedKeyRegex = regexp.MustCompile(`(` + cfg.UserSuppliedKeyRegex + `)|(^z3u2[a-km-zA-HJ-NP-Z1-9]{44}$)`)
 	cfg.PostThrottleUnit = 0
 	cfg.EditThrottleUnit = 0
 	cfg.ShareThrottleUnit = 0
@@ -152,6 +153,13 @@ func NewServer(t T, domain string, client fed.Client) *Server {
 	cfg.MLDSA44Threshold = 0.25
 	cfg.RFC9421Threshold = 0.5
 	cfg.EnableNonPortableActorRegistration = true
+	cfg.FEPef61DefaultDIDs = true
+
+	return cfg
+})
+
+func NewServer(t T, domain string, client fed.Client) *Server {
+	cfg := cfgDefaults()
 
 	dbPath := filepath.Join(t.TempDir(), domain+".sqlite3")
 

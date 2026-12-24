@@ -35,7 +35,7 @@ type Queue struct {
 	DB       *sql.DB
 	Inbox    ap.Inbox
 	Resolver ap.Resolver
-	Keys     [3]httpsig.Key
+	Keys     [4]httpsig.Key
 }
 
 type batchItem struct {

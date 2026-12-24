@@ -18,7 +18,7 @@ limitations under the License.
 //
 // See https://codeberg.org/fediverse/fep/src/branch/main/fep/8b32/fep-8b32.md for more details.
 //
-// In addition to eddsa-jcs-2022, this package supports mldsa44-jcs-2024; see https://www.w3.org/TR/vc-di-quantum-resistant-1.0/#cryptosuite-mldsa44-jcs-2024.
+// In addition to eddsa-jcs-2022, this package supports mldsa44-jcs-2024 and slhdsa128-jcs-2024; see https://www.w3.org/TR/vc-di-quantum-resistant-1.0/#cryptosuite-mldsa44-jcs-2024 and https://www.w3.org/TR/vc-di-quantum-resistant-1.0/#cryptosuite-slhdsa128-jcs-2024.
 package proof
 
 import (
@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/btcsuite/btcutil/base58"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/httpsig"
 	"github.com/gowebpki/jcs"
@@ -99,11 +100,14 @@ func create(key httpsig.Key, now time.Time, doc, context any) (ap.Proof, error) 
 	}
 
 	switch key.PrivateKey.(type) {
-	case ed25519.PrivateKey:
-		proof.CryptoSuite = "eddsa-jcs-2022"
+	case slhdsa.PrivateKey:
+		proof.CryptoSuite = "slhdsa128-jcs-2024"
 
 	case *mldsa.PrivateKey:
 		proof.CryptoSuite = "mldsa44-jcs-2024"
+
+	case ed25519.PrivateKey:
+		proof.CryptoSuite = "eddsa-jcs-2022"
 
 	default:
 		return ap.Proof{}, fmt.Errorf("wrong key type: %T", key.PrivateKey)
@@ -123,8 +127,13 @@ func create(key httpsig.Key, now time.Time, doc, context any) (ap.Proof, error) 
 	docHash := sha256.Sum256(data)
 
 	switch v := key.PrivateKey.(type) {
-	case ed25519.PrivateKey:
-		proof.Value = "z" + base58.Encode(ed25519.Sign(v, append(cfgHash[:], docHash[:]...)))
+	case slhdsa.PrivateKey:
+		sig, err := v.Sign(nil, append(cfgHash[:], docHash[:]...), nil)
+		if err != nil {
+			return ap.Proof{}, err
+		}
+
+		proof.Value = "u" + base64.RawURLEncoding.EncodeToString(sig)
 
 	case *mldsa.PrivateKey:
 		sig, err := v.Sign(nil, append(cfgHash[:], docHash[:]...), nil)
@@ -133,6 +142,9 @@ func create(key httpsig.Key, now time.Time, doc, context any) (ap.Proof, error) 
 		}
 
 		proof.Value = "u" + base64.RawURLEncoding.EncodeToString(sig)
+
+	case ed25519.PrivateKey:
+		proof.Value = "z" + base58.Encode(ed25519.Sign(v, append(cfgHash[:], docHash[:]...)))
 	}
 
 	return proof, nil
@@ -195,7 +207,7 @@ func Verify(key crypto.PublicKey, proof ap.Proof, context any, raw []byte) error
 	switch proof.CryptoSuite {
 	case "eddsa-jcs-2022":
 
-	case "mldsa44-jcs-2024":
+	case "mldsa44-jcs-2024", "slhdsa128-jcs-2024":
 		options.Context = context
 
 	default:
@@ -240,6 +252,25 @@ func Verify(key crypto.PublicKey, proof ap.Proof, context any, raw []byte) error
 		}
 
 		if err := mldsa.Verify(mlKey, append(cfgHash[:], docHash[:]...), sig, nil); err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalidSignature, err)
+		}
+
+	case "slhdsa128-jcs-2024":
+		if proof.Value[0] != 'u' {
+			return errors.New("invalid value: " + proof.Value)
+		}
+
+		slhKey, ok := key.(slhdsa.PublicKey)
+		if !ok {
+			return fmt.Errorf("wrong key type: %T", key)
+		}
+
+		sig, err := base64.RawURLEncoding.DecodeString(proof.Value[1:])
+		if err != nil {
+			return fmt.Errorf("failed to decode proof: %w", err)
+		}
+
+		if !slhdsa.Verify(&slhKey, slhdsa.NewMessage(append(cfgHash[:], docHash[:]...)), sig, nil) {
 			return fmt.Errorf("%w: %w", ErrInvalidSignature, err)
 		}
 	}

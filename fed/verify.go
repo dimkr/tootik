@@ -29,6 +29,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/danger"
 	"github.com/dimkr/tootik/data"
@@ -41,14 +42,6 @@ var errNoKeyInKeyID = errors.New("key origin does not contain a key")
 func getKeyByID(actor *ap.Actor, keyID string) (crypto.PublicKey, error) {
 	for _, key := range actor.AssertionMethod {
 		if key.ID != keyID {
-			continue
-		}
-
-		if key.Type != "Multikey" {
-			continue
-		}
-
-		if key.Controller != actor.ID {
 			continue
 		}
 
@@ -108,6 +101,11 @@ func (l *Listener) verifyRequestSignatureUsingKeyID(sig *httpsig.Signature) (str
 			return "", errNoKeyInKeyID
 		}
 
+	case slhdsa.PublicKey:
+		if sig.Alg != "" && sig.Alg != "slh-dsa-sha2-128s" {
+			return "", errNoKeyInKeyID
+		}
+
 	default:
 		return "", errNoKeyInKeyID
 	}
@@ -129,7 +127,7 @@ func (l *Listener) verifyRequestUsingKeyID(r *http.Request, body []byte) (string
 	return key, err
 }
 
-func (l *Listener) verifyRequest(r *http.Request, body []byte, flags ap.ResolverFlag, keys [3]httpsig.Key) (*httpsig.Signature, *ap.Actor, error) {
+func (l *Listener) verifyRequest(r *http.Request, body []byte, flags ap.ResolverFlag, keys [4]httpsig.Key) (*httpsig.Signature, *ap.Actor, error) {
 	sig, err := l.extractRequestSignature(r, body)
 	if err != nil {
 		return nil, nil, err
@@ -184,7 +182,7 @@ func (l *Listener) verifyRequest(r *http.Request, body []byte, flags ap.Resolver
 	return sig, actor, nil
 }
 
-func (l *Listener) verifyProof(ctx context.Context, activity *ap.Activity, raw []byte, flags ap.ResolverFlag, keys [3]httpsig.Key) (*ap.Actor, error) {
+func (l *Listener) verifyProof(ctx context.Context, activity *ap.Activity, raw []byte, flags ap.ResolverFlag, keys [4]httpsig.Key) (*ap.Actor, error) {
 	if m := ap.GatewayURLRegex.FindStringSubmatch(activity.Actor); m != nil {
 		if activity.Proof == (ap.Proof{}) {
 			return nil, fmt.Errorf("no proof by %s", activity.Actor)

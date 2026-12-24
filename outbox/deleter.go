@@ -35,15 +35,16 @@ type Deleter struct {
 
 func (d *Deleter) undoShares(ctx context.Context) (bool, error) {
 	rows, err := dbx.QueryCollect[struct {
-		Sharer      ap.Actor
-		Ed25519Seed []byte
-		MLDSA44Seed []byte
-		Share       ap.Activity
+		Sharer           ap.Actor
+		Ed25519Seed      []byte
+		MLDSA44Seed      []byte
+		SLHDSA128PrivKey []byte
+		Share            ap.Activity
 	}](
 		ctx,
 		d.DB,
 		`
-		select json(persons.actor), persons.ed25519seed, persons.mldsa44seed, json(outbox.activity) from persons
+		select json(persons.actor), persons.ed25519seed, persons.mldsa44seed, persons.slhdsa128privkey, json(outbox.activity) from persons
 		join shares on shares.by = persons.id
 		join outbox on outbox.activity->>'$.actor' = shares.by and outbox.activity->>'$.object' = shares.note
 		where
@@ -64,7 +65,7 @@ func (d *Deleter) undoShares(ctx context.Context) (bool, error) {
 		if err := d.Inbox.Undo(
 			ctx,
 			&row.Sharer,
-			proof.SigningSeed(&row.Sharer, row.Ed25519Seed, row.MLDSA44Seed),
+			proof.SigningSeed(&row.Sharer, row.Ed25519Seed, row.MLDSA44Seed, row.SLHDSA128PrivKey),
 			&row.Share,
 		); err != nil {
 			return false, err
@@ -83,15 +84,16 @@ func (d *Deleter) undoShares(ctx context.Context) (bool, error) {
 
 func (d *Deleter) deletePosts(ctx context.Context) (bool, error) {
 	rows, err := dbx.QueryCollect[struct {
-		Author      ap.Actor
-		Ed25519Seed []byte
-		MLDSA44Seed []byte
-		Note        ap.Object
+		Author           ap.Actor
+		Ed25519Seed      []byte
+		MLDSA44Seed      []byte
+		SLHDSA128PrivKey []byte
+		Note             ap.Object
 	}](
 		ctx,
 		d.DB,
 		`
-		select json(persons.actor), persons.ed25519seed, persons.mldsa44seed, json(notes.object) from persons
+		select json(persons.actor), persons.ed25519seed, persons.mldsa44seed, persons.slhdsa128privkey, json(notes.object) from persons
 		join notes on notes.author = persons.id
 		where
 			persons.ttl is not null and
@@ -112,7 +114,7 @@ func (d *Deleter) deletePosts(ctx context.Context) (bool, error) {
 		if err := d.Inbox.Delete(
 			ctx,
 			&row.Author,
-			proof.SigningSeed(&row.Author, row.Ed25519Seed, row.MLDSA44Seed),
+			proof.SigningSeed(&row.Author, row.Ed25519Seed, row.MLDSA44Seed, row.SLHDSA128PrivKey),
 			&row.Note,
 		); err != nil {
 			return false, err
