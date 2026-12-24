@@ -454,6 +454,10 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [3]httpsig.Key, host, pr
 		return nil, cachedActor, fmt.Errorf("actor link host is %s: %w", req.Host, ErrInvalidHost)
 	}
 
+	if !data.IsIDValid(req.URL) {
+		return nil, cachedActor, fmt.Errorf("cannot resolve %s: %w", profile, ErrInvalidID)
+	}
+
 	req.Header.Add("Accept", `application/ld+json; profile="https://www.w3.org/ns/activitystreams"`)
 
 	resp, err := r.send(keys, req, nil)
@@ -494,6 +498,14 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [3]httpsig.Key, host, pr
 
 		if !found {
 			return nil, cachedActor, fmt.Errorf("%s does not match %s", actor.ID, profile)
+		}
+	}
+
+	if actor.ID != profile {
+		if u, err := url.Parse(actor.ID); err != nil {
+			return nil, cachedActor, fmt.Errorf("failed to parse %s: %w", actor.ID, err)
+		} else if !data.IsIDValid(u) {
+			return nil, cachedActor, fmt.Errorf("cannot resolve %s: %w", profile, ErrInvalidID)
 		}
 	}
 
