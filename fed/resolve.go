@@ -454,6 +454,10 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [4]httpsig.Key, host, pr
 		return nil, cachedActor, fmt.Errorf("actor link host is %s: %w", req.Host, ErrInvalidHost)
 	}
 
+	if !data.IsIDValid(req.URL) {
+		return nil, cachedActor, fmt.Errorf("cannot resolve %s: %w", profile, ErrInvalidID)
+	}
+
 	req.Header.Add("Accept", `application/ld+json; profile="https://www.w3.org/ns/activitystreams"`)
 
 	resp, err := r.send(keys, req, nil)
@@ -506,10 +510,6 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [4]httpsig.Key, host, pr
 		return nil, cachedActor, fmt.Errorf("ID %s host is not %s", actor.ID, req.Host)
 	}
 
-	if actor.PreferredUsername == "" {
-		return nil, cachedActor, fmt.Errorf("%s has no username", actor.ID)
-	}
-
 	if inboxOrigin, inboxHost, err := ap.Origins(actor.Inbox); err != nil {
 		return nil, cachedActor, fmt.Errorf("failed to parse inbox %s: %w", actor.Inbox, err)
 	} else if inboxOrigin != actorOrigin {
@@ -530,26 +530,18 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [4]httpsig.Key, host, pr
 
 	keyIDs := make(map[string]struct{}, 2)
 
-	if actor.PublicKey.ID != profile {
-		if keyOrigin, keyHost, err := ap.Origins(actor.PublicKey.ID); err != nil {
-			return nil, cachedActor, fmt.Errorf("failed to parse public key ID %s: %w", actor.PublicKey.ID, err)
-		} else if keyOrigin != actorOrigin {
-			return nil, cachedActor, fmt.Errorf("public key %s origin %s does not match %s: %w", actor.PublicKey.ID, keyOrigin, actorOrigin, ErrInvalidHost)
-		} else if keyHost != actorHost {
-			return nil, cachedActor, fmt.Errorf("public key %s host %s does not match %s: %w", actor.PublicKey.ID, keyHost, actorHost, ErrInvalidHost)
-		}
-	}
-
-	if actor.PublicKey.Owner != actor.ID {
-		return nil, nil, fmt.Errorf("public key %s belongs to %s, not %s", actor.PublicKey.ID, actor.PublicKey.Owner, actor.ID)
+	if keyOrigin, keyHost, err := ap.Origins(actor.PublicKey.ID); err != nil {
+		return nil, cachedActor, fmt.Errorf("failed to parse public key ID %s: %w", actor.PublicKey.ID, err)
+	} else if keyOrigin != actorOrigin {
+		return nil, cachedActor, fmt.Errorf("public key %s origin %s does not match %s: %w", actor.PublicKey.ID, keyOrigin, actorOrigin, ErrInvalidHost)
+	} else if keyHost != actorHost {
+		return nil, cachedActor, fmt.Errorf("public key %s host %s does not match %s: %w", actor.PublicKey.ID, keyHost, actorHost, ErrInvalidHost)
 	}
 
 	keyIDs[actor.PublicKey.ID] = struct{}{}
 
 	for _, method := range actor.AssertionMethod {
 		if method.Type != "Multikey" {
-			continue
-		} else if method.Controller != actor.ID {
 			continue
 		}
 

@@ -287,7 +287,7 @@ func TestCluster_UnsupportedProofPortableActor(t *testing.T) {
 		t.Fatalf("Unexpected status code: %d", w.StatusCode)
 	}
 
-	if s := w.Body.String(); s != fmt.Sprintf("{\"error\":\"failed to verify proof using %s#%s: invalid type: abcd\"}\n", did, pubBase68) {
+	if s := w.Body.String(); s != fmt.Sprintf("{\"error\":\"failed to verify proof using %s: invalid type: abcd\"}\n", pubBase68) {
 		t.Fatalf("Unexpected HTTP response body: %s", s)
 	}
 

@@ -185,22 +185,22 @@ func (l *Listener) verifyRequest(r *http.Request, body []byte, flags ap.Resolver
 func (l *Listener) verifyProof(ctx context.Context, activity *ap.Activity, raw []byte, flags ap.ResolverFlag, keys [4]httpsig.Key) (*ap.Actor, error) {
 	if m := ap.GatewayURLRegex.FindStringSubmatch(activity.Actor); m != nil {
 		if activity.Proof == (ap.Proof{}) {
-			return nil, fmt.Errorf("no proof in %s by %s", activity.ID, activity.Actor)
+			return nil, fmt.Errorf("no proof by %s", activity.Actor)
 		}
 
 		if m2 := ap.KeyRegex.FindStringSubmatch(activity.Proof.VerificationMethod); m2 == nil {
-			return nil, fmt.Errorf("%s proof is by %s, not %s", activity.ID, activity.Proof.VerificationMethod, activity.Actor)
+			return nil, fmt.Errorf("proof is by %s, not %s", activity.Proof.VerificationMethod, activity.Actor)
 		} else if m2[1] != m[1] {
-			return nil, fmt.Errorf("key %s does not belong to %s", m2[1], activity.Actor)
+			return nil, fmt.Errorf("proof is by %s, not %s", m2[1], m[1])
 		}
 
 		publicKey, err := data.DecodePublicKey(m[1])
 		if err != nil {
-			return nil, fmt.Errorf("failed to decode key %s to verify proof: %w", activity.Proof.VerificationMethod, err)
+			return nil, fmt.Errorf("failed to decode key %s to verify proof: %w", m[1], err)
 		}
 
 		if err := proof.Verify(publicKey, activity.Proof, activity.Context, raw); err != nil {
-			return nil, fmt.Errorf("failed to verify proof using %s: %w", activity.Proof.VerificationMethod, err)
+			return nil, fmt.Errorf("failed to verify proof using %s: %w", m[1], err)
 		}
 
 		return l.Resolver.ResolveID(ctx, keys, activity.Actor, flags)
