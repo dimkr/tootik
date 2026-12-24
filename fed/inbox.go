@@ -29,7 +29,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/danger"
@@ -94,7 +93,8 @@ func (l *Listener) fetchObject(ctx context.Context, id string, keys [3]httpsig.K
 		return true, nil, err
 	}
 
-	if !ap.IsPortable(id) {
+	m := ap.GatewayURLRegex.FindStringSubmatch(id)
+	if m == nil {
 		return true, body, nil
 	}
 
@@ -106,18 +106,10 @@ func (l *Listener) fetchObject(ctx context.Context, id string, keys [3]httpsig.K
 		return true, nil, err
 	}
 
-	m := ap.KeyRegex.FindStringSubmatch(withProof.Proof.VerificationMethod)
-	if m == nil {
+	if m2 := ap.KeyRegex.FindStringSubmatch(withProof.Proof.VerificationMethod); m2 == nil {
 		return true, nil, fmt.Errorf("%s does not contain a public key", withProof.Proof.VerificationMethod)
-	}
-
-	origin, err := ap.Origin(id)
-	if err != nil {
-		return true, nil, fmt.Errorf("failed to get origin of %s: %w", id, err)
-	}
-
-	if suffix, ok := strings.CutPrefix(origin, "did:key:"); !ok || suffix != m[1] {
-		return true, nil, fmt.Errorf("key %s does not belong to %s", m[1], origin)
+	} else if m2[1] != m[1] {
+		return true, nil, fmt.Errorf("key %s is not %s", m2[1], m[1])
 	}
 
 	publicKey, err := data.DecodePublicKey(m[1])
