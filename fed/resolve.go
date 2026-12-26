@@ -501,6 +501,14 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [3]httpsig.Key, host, pr
 		}
 	}
 
+	if actor.ID != profile {
+		if u, err := url.Parse(actor.ID); err != nil {
+			return nil, cachedActor, fmt.Errorf("failed to parse %s: %w", actor.ID, err)
+		} else if !data.IsIDValid(u) {
+			return nil, cachedActor, fmt.Errorf("cannot resolve %s: %w", profile, ErrInvalidID)
+		}
+	}
+
 	actorOrigin, actorHost, err := ap.Origins(actor.ID)
 	if err != nil {
 		return nil, cachedActor, fmt.Errorf("failed to get %s origins: %w", actor.ID, err)
@@ -508,6 +516,10 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [3]httpsig.Key, host, pr
 
 	if actorHost != req.Host {
 		return nil, cachedActor, fmt.Errorf("ID %s host is not %s", actor.ID, req.Host)
+	}
+
+	if actor.PreferredUsername == "" {
+		return nil, cachedActor, fmt.Errorf("%s has no username", actor.ID)
 	}
 
 	if inboxOrigin, inboxHost, err := ap.Origins(actor.Inbox); err != nil {
@@ -538,11 +550,17 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [3]httpsig.Key, host, pr
 		return nil, cachedActor, fmt.Errorf("public key %s host %s does not match %s: %w", actor.PublicKey.ID, keyHost, actorHost, ErrInvalidHost)
 	}
 
+	if actor.PublicKey.Owner != actor.ID {
+		return nil, nil, fmt.Errorf("public key %s belongs to %s, not %s", actor.PublicKey.ID, actor.PublicKey.Owner, actor.ID)
+	}
+
 	keyIDs[actor.PublicKey.ID] = struct{}{}
 
 	for _, method := range actor.AssertionMethod {
 		if method.Type != "Multikey" {
 			continue
+		} else if method.Controller != actor.ID {
+			return nil, nil, fmt.Errorf("assertion method %s belongs to %s, not %s", method.ID, method.Controller, actor.ID)
 		}
 
 		if methodOrigin, methodHost, err := ap.Origins(method.ID); err != nil {
