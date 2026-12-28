@@ -3157,6 +3157,7 @@ func TestResolve_FederatedActorFirstTimeThroughKey(t *testing.T) {
 					"id": "https://0.0.0.0/user/dan",
 					"type": "Person",
 					"inbox": "https://0.0.0.0/inbox/dan",
+					"preferredUsername": "dan",
 					"publicKey": {
 						"id": "https://0.0.0.0/user/dan#main-key",
 						"owner": "https://0.0.0.0/user/dan",

@@ -510,6 +510,10 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [3]httpsig.Key, host, pr
 		return nil, cachedActor, fmt.Errorf("ID %s host is not %s", actor.ID, req.Host)
 	}
 
+	if actor.PreferredUsername == "" {
+		return nil, cachedActor, fmt.Errorf("%s has no username", actor.ID)
+	}
+
 	if inboxOrigin, inboxHost, err := ap.Origins(actor.Inbox); err != nil {
 		return nil, cachedActor, fmt.Errorf("failed to parse inbox %s: %w", actor.Inbox, err)
 	} else if inboxOrigin != actorOrigin {
