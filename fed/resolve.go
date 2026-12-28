@@ -501,6 +501,14 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [3]httpsig.Key, host, pr
 		}
 	}
 
+	if actor.ID != profile {
+		if u, err := url.Parse(actor.ID); err != nil {
+			return nil, cachedActor, fmt.Errorf("failed to parse %s: %w", actor.ID, err)
+		} else if !data.IsIDValid(u) {
+			return nil, cachedActor, fmt.Errorf("cannot resolve %s: %w", profile, ErrInvalidID)
+		}
+	}
+
 	actorOrigin, actorHost, err := ap.Origins(actor.ID)
 	if err != nil {
 		return nil, cachedActor, fmt.Errorf("failed to get %s origins: %w", actor.ID, err)
