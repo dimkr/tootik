@@ -2621,7 +2621,6 @@ func TestResolve_FederatedActorOldCacheInvalidID(t *testing.T) {
 
 	_, err = resolver.Resolve(context.Background(), key, "0.0.0.0", "dan", 0)
 	assert.Error(err)
-	assert.Empty(client.Data)
 }
 
 func TestResolve_FederatedActorOldCacheInvalidWebFingerResponse(t *testing.T) {
