@@ -538,11 +538,17 @@ func (r *Resolver) fetchActor(ctx context.Context, keys [3]httpsig.Key, host, pr
 		return nil, cachedActor, fmt.Errorf("public key %s host %s does not match %s: %w", actor.PublicKey.ID, keyHost, actorHost, ErrInvalidHost)
 	}
 
+	if actor.PublicKey.Owner != actor.ID {
+		return nil, nil, fmt.Errorf("public key %s belongs to %s, not %s", actor.PublicKey.ID, actor.PublicKey.Owner, actor.ID)
+	}
+
 	keyIDs[actor.PublicKey.ID] = struct{}{}
 
 	for _, method := range actor.AssertionMethod {
 		if method.Type != "Multikey" {
 			continue
+		} else if method.Controller != actor.ID {
+			return nil, nil, fmt.Errorf("assertion method %s belongs to %s, not %s", method.ID, method.Controller, actor.ID)
 		}
 
 		if methodOrigin, methodHost, err := ap.Origins(method.ID); err != nil {

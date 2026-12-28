@@ -48,10 +48,6 @@ func getKeyByID(actor *ap.Actor, keyID string) (crypto.PublicKey, error) {
 			continue
 		}
 
-		if key.Controller != actor.ID {
-			continue
-		}
-
 		raw, err := data.DecodePublicKey(key.PublicKeyMultibase)
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse %s: %w", key.ID, err)
