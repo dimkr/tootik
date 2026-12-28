@@ -20,6 +20,8 @@ import (
 	"crypto"
 	"crypto/ed25519"
 	"crypto/mldsa"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -32,6 +34,21 @@ type PrivateKey interface {
 	crypto.PrivateKey
 
 	Public() crypto.PublicKey
+}
+
+const (
+	minRSAKeyBits = 2048
+	maxRSAKeyBits = 8192
+)
+
+// EncodeRSAPublicKey encodes an RSA public key.
+func EncodeRSAPublicKey(key *rsa.PublicKey) string {
+	buf, err := x509.MarshalPKIXPublicKey(key)
+	if err != nil {
+		panic(err)
+	}
+
+	return "z" + base58.Encode(append([]byte{0x85, 0x24}, buf...))
 }
 
 // EncodeEd25519PrivateKey encodes an Ed25519 private key.
@@ -114,7 +131,7 @@ func DecodePrivateKey(key string) (PrivateKey, error) {
 	}
 }
 
-// DecodePublicKey decodes a public key encoded by [EncodeEd25519PublicKey], [EncodeMLDSA44PublicKey] or [EncodeSLHDSAPublicKey].
+// DecodePublicKey decodes a public key encoded by [EncodeRSAPublicKey], [EncodeEd25519PublicKey], [EncodeMLDSA44PublicKey] or [EncodeSLHDSAPublicKey].
 func DecodePublicKey(key string) (crypto.PublicKey, error) {
 	if len(key) == 0 {
 		return nil, errors.New("key is empty")
@@ -140,6 +157,25 @@ func DecodePublicKey(key string) (crypto.PublicKey, error) {
 		return ed25519.PublicKey(rawKey[2:]), nil
 	} else if len(rawKey) == 2+mldsa.MLDSA44PublicKeySize && rawKey[0] == 0x90 && rawKey[1] == 0x24 {
 		return mldsa.NewPublicKey(mldsa.MLDSA44(), rawKey[2:])
+	} else if len(rawKey) >= 2 && rawKey[0] == 0x85 && rawKey[1] == 0x24 {
+		key, err := x509.ParsePKIXPublicKey(rawKey[2:])
+		if err != nil {
+			key, err = x509.ParsePKCS1PublicKey(rawKey[2:])
+		}
+		if err != nil {
+			return nil, err
+		}
+
+		rsaKey, ok := key.(*rsa.PublicKey)
+		if !ok {
+			return nil, fmt.Errorf("unexpected key type: %T", key)
+		}
+
+		if bits := rsaKey.N.BitLen(); bits < minRSAKeyBits || bits > maxRSAKeyBits {
+			return nil, fmt.Errorf("unexpected key size: %d", bits)
+		}
+
+		return key, nil
 	} else if len(rawKey) == 2+slhdsa.SHA2_128s.Scheme().PublicKeySize() && rawKey[0] == 0xa0 && rawKey[1] == 0x24 {
 		pub := slhdsa.PublicKey{ID: slhdsa.SHA2_128s}
 		if err := pub.UnmarshalBinary(rawKey[2:]); err != nil {
