@@ -8,7 +8,7 @@ require (
 	github.com/dimkr/slopline v0.0.0-20260327144222-f21b275f569f
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/gowebpki/jcs v1.0.2
-	github.com/mattn/go-runewidth v0.0.33
+	github.com/mattn/go-runewidth v0.0.34
 	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/ncruces/go-sqlite3 v0.39.0
 	github.com/stretchr/testify v1.12.1
