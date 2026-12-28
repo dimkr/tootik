@@ -3157,6 +3157,7 @@ func TestResolve_FederatedActorFirstTimeThroughKey(t *testing.T) {
 					"id": "https://0.0.0.0/user/dan",
 					"type": "Person",
 					"inbox": "https://0.0.0.0/inbox/dan",
+					"preferredUsername": "dan",
 					"publicKey": {
 						"id": "https://0.0.0.0/user/dan#main-key",
 						"owner": "https://0.0.0.0/user/dan",
@@ -3793,7 +3794,7 @@ func TestResolve_FederatedActorFirstTimeWrongID(t *testing.T) {
 					},
 					"publicKey": {
 						"id": "https://0.0.0.0/user/dan#main-key",
-						"owner": "https://0.0.0.0/user/dan",
+						"owner": "https://0.0.0.0/users/dan",
 						"publicKeyPem": "abcd"
 					}
 				}`,
@@ -3957,7 +3958,7 @@ func TestResolve_FederatedActorFirstTimeTooYoung(t *testing.T) {
 					},
 					"publicKey": {
 						"id": "https://0.0.0.0/user/dan#main-key",
-						"owner": "https://0.0.0.0/user/dan",
+						"owner": "https://0.0.0.0/users/dan",
 						"publicKeyPem": "abcd"
 					}
 				}`,
@@ -4038,7 +4039,7 @@ func TestResolve_FederatedActorFirstTimeSuspended(t *testing.T) {
 					},
 					"publicKey": {
 						"id": "https://0.0.0.0/user/dan#main-key",
-						"owner": "https://0.0.0.0/user/dan",
+						"owner": "https://0.0.0.0/users/dan",
 						"publicKeyPem": "abcd"
 					},
 					"published": "2018-08-18T00:00:00Z",
@@ -4122,7 +4123,7 @@ func TestResolve_FederatedActorWrongIDCached(t *testing.T) {
 					},
 					"publicKey": {
 						"id": "https://0.0.0.0/user/dan#main-key",
-						"owner": "https://0.0.0.0/user/dan",
+						"owner": "https://0.0.0.0/users/dan",
 						"publicKeyPem": "abcd"
 					}
 				}`,
@@ -4213,7 +4214,7 @@ func TestResolve_FederatedActorWrongIDCachedOldCache(t *testing.T) {
 					},
 					"publicKey": {
 						"id": "https://0.0.0.0/user/dan#main-key",
-						"owner": "https://0.0.0.0/user/dan",
+						"owner": "https://0.0.0.0/users/dan",
 						"publicKeyPem": "abcd"
 					}
 				}`,
@@ -4281,7 +4282,7 @@ func TestResolve_FederatedActorWrongIDCachedOldCache(t *testing.T) {
 					},
 					"publicKey": {
 						"id": "https://0.0.0.0/user/dan#main-key",
-						"owner": "https://0.0.0.0/user/dan",
+						"owner": "https://0.0.0.0/users/dan",
 						"publicKeyPem": "abcd"
 					}
 				}`,
@@ -4359,7 +4360,7 @@ func TestResolve_FederatedActorWrongIDOldCache(t *testing.T) {
 					},
 					"publicKey": {
 						"id": "https://0.0.0.0/user/dan#main-key",
-						"owner": "https://0.0.0.0/user/dan",
+						"owner": "https://0.0.0.0/users/dan",
 						"publicKeyPem": "abcd"
 					}
 				}`,
@@ -4427,7 +4428,7 @@ func TestResolve_FederatedActorWrongIDOldCache(t *testing.T) {
 					},
 					"publicKey": {
 						"id": "https://0.0.0.0/user/dan#main-key",
-						"owner": "https://0.0.0.0/user/dan",
+						"owner": "https://0.0.0.0/users/dan",
 						"publicKeyPem": "abcd"
 					}
 				}`,
@@ -4494,7 +4495,7 @@ func TestResolve_FederatedActorWrongIDOldCache(t *testing.T) {
 					},
 					"publicKey": {
 						"id": "https://0.0.0.0/user/dan#main-key",
-						"owner": "https://0.0.0.0/user/dan",
+						"owner": "https://0.0.0.0/users/dan",
 						"publicKeyPem": "abcd"
 					}
 				}`,
