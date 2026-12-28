@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/mldsa"
+	"crypto/rsa"
 	"testing"
 )
 
@@ -61,6 +62,21 @@ func Test_MLDSA44(t *testing.T) {
 		t.Fatalf("Failed to decode public key: %v", err)
 	}
 	if !decodedPub.(*mldsa.PublicKey).Equal(pub) {
+		t.Fatal("Keys are different")
+	}
+}
+
+func Test_RSA(t *testing.T) {
+	priv, err := rsa.GenerateKey(nil, 3072)
+	if err != nil {
+		t.Fatalf("Failed to generate: %v", err)
+	}
+
+	decodedPub, err := DecodePublicKey(EncodeRSAPublicKey(&priv.PublicKey))
+	if err != nil {
+		t.Fatalf("Failed to decode public key: %v", err)
+	}
+	if !decodedPub.(*rsa.PublicKey).Equal(&priv.PublicKey) {
 		t.Fatal("Keys are different")
 	}
 }
