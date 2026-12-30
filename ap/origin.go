@@ -128,6 +128,10 @@ func validateOrigin(domain string, activity *Activity, origin string, depth uint
 				return fmt.Errorf("invalid inner activity: %w: %s", ErrUnsupportedActivity, inner.Type)
 			}
 
+			if activity.Actor != inner.Actor {
+				return fmt.Errorf("%s cannot undo actions by %s", activity.Actor, inner.Actor)
+			}
+
 			// $origin can only undo actions performed by actors from $origin
 			if err := validateOrigin(domain, inner, origin, depth+1); err != nil {
 				return err
