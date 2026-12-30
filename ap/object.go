@@ -35,8 +35,13 @@ const (
 )
 
 // Object represents most ActivityPub objects.
+//
+// If contained in [Activity.Activity] and unmarshaled from JSON, [Object.Raw] returns the raw object.
+//
 // Actors are represented by [Actor].
 type Object struct {
+	raw []byte
+
 	Context           any               `json:"@context,omitempty"`
 	ID                string            `json:"id"`
 	Type              ObjectType        `json:"type"`
@@ -74,6 +79,10 @@ func (o *Object) IsPublic() bool {
 // CanQuote determines whether or not a post can be quoted.
 func (o *Object) CanQuote() bool {
 	return o.InReplyTo == "" && o.IsPublic() && o.InteractionPolicy.CanQuote.AutomaticApproval.Contains(Public) && o.InteractionPolicy.CanQuote.ManualApproval.IsZero()
+}
+
+func (o *Object) Raw() []byte {
+	return o.raw
 }
 
 func (o *Object) Scan(src any) error {

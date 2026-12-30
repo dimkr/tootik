@@ -62,8 +62,13 @@ type anyActivity struct {
 }
 
 // Activity represents an ActivityPub activity.
+//
+// If unmarshaled from JSON and it's nested inside another, [Activity.Raw] returns the raw activity.
+//
 // Object can point to another Activity, an [Object] or a string.
 type Activity struct {
+	raw []byte
+
 	Context    any          `json:"@context,omitempty"`
 	ID         string       `json:"id"`
 	Type       ActivityType `json:"type"`
@@ -138,8 +143,10 @@ func (a *Activity) UnmarshalJSON(b []byte) error {
 	var activity Activity
 	var link string
 	if err := json.Unmarshal(common.Object, &activity); err == nil {
+		activity.raw = common.Object
 		a.Object = &activity
 	} else if err := json.Unmarshal(common.Object, &object); err == nil {
+		object.raw = common.Object
 		a.Object = &object
 	} else if err := json.Unmarshal(common.Object, &link); err == nil {
 		a.Object = link
@@ -159,6 +166,10 @@ func (a *Activity) UnmarshalJSON(b []byte) error {
 	}
 
 	return nil
+}
+
+func (a *Activity) Raw() []byte {
+	return a.raw
 }
 
 func (a *Activity) Scan(src any) error {

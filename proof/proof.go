@@ -82,7 +82,7 @@ func Create(key httpsig.Key, doc any) (ap.Proof, error) {
 	}
 }
 
-func create(key httpsig.Key, now time.Time, doc, context any) (ap.Proof, error) {
+func create(key httpsig.Key, now time.Time, doc, ldContext any) (ap.Proof, error) {
 	created := now.UTC().Format(time.RFC3339)
 
 	keyID := key.ID
@@ -91,7 +91,7 @@ func create(key httpsig.Key, now time.Time, doc, context any) (ap.Proof, error) 
 	}
 
 	proof := ap.Proof{
-		Context:            context,
+		Context:            ldContext,
 		Type:               "DataIntegrityProof",
 		Created:            created,
 		Purpose:            "assertionMethod",
@@ -157,7 +157,7 @@ func Add(key httpsig.Key, now time.Time, raw []byte) ([]byte, error) {
 // Verify verifies an integrity proof.
 //
 // It fails with [ErrInvalidSignature] when the signature is invalid.
-func Verify(key crypto.PublicKey, proof ap.Proof, context any, raw []byte) error {
+func Verify(key crypto.PublicKey, proof ap.Proof, ldContext any, raw []byte) error {
 	if proof.Type != "DataIntegrityProof" {
 		return errors.New("invalid type: " + proof.Type)
 	}
@@ -196,7 +196,7 @@ func Verify(key crypto.PublicKey, proof ap.Proof, context any, raw []byte) error
 	case "eddsa-jcs-2022":
 
 	case "mldsa44-jcs-2024":
-		options.Context = context
+		options.Context = ldContext
 
 	default:
 		return fmt.Errorf("invalid cryptosuite: %s/%T", proof.CryptoSuite, key)
