@@ -37,14 +37,15 @@ type Poller struct {
 
 func (p *Poller) Run(ctx context.Context) error {
 	rows, err := dbx.QueryCollectIgnore[struct {
-		PollID      string
-		Option      sql.NullString
-		OptionCount int64
-		VotersCount int64
-		Object      ap.Object
-		Actor       ap.Actor
-		ED25519Seed []byte
-		MLDSA44Seed []byte
+		PollID           string
+		Option           sql.NullString
+		OptionCount      int64
+		VotersCount      int64
+		Object           ap.Object
+		Actor            ap.Actor
+		ED25519Seed      []byte
+		MLDSA44Seed      []byte
+		SLHDSA128PrivKey []byte
 	}](
 		ctx,
 		p.DB,
@@ -54,7 +55,7 @@ func (p *Poller) Run(ctx context.Context) error {
 		},
 		`
 		with polls as (
-			select notes.id, notes.object, persons.actor as author, persons.ed25519seed, persons.mldsa44seed
+			select notes.id, notes.object, persons.actor as author, persons.ed25519seed, persons.mldsa44seed, persons.slhdsa128privkey
 			from notes
 			join persons on persons.id = notes.author
 			where
@@ -72,7 +73,8 @@ func (p *Poller) Run(ctx context.Context) error {
 			json(polls.object),
 			json(polls.author),
 			polls.ed25519seed,
-			polls.mldsa44seed
+			polls.mldsa44seed,
+			polls.slhdsa128privkey
 		from polls
 		join json_each(polls.object->'$.anyOf') as anyof
 		left join (
@@ -114,7 +116,7 @@ func (p *Poller) Run(ctx context.Context) error {
 			info = &poll{
 				Object:             row.Object,
 				Author:             row.Actor,
-				Key:                proof.SigningSeed(&row.Actor, row.ED25519Seed, row.MLDSA44Seed),
+				Key:                proof.SigningSeed(&row.Actor, row.ED25519Seed, row.MLDSA44Seed, row.SLHDSA128PrivKey),
 				CurrentVotersCount: row.VotersCount,
 				CurrentVotes:       make(map[string]int64, len(row.Object.AnyOf)),
 			}

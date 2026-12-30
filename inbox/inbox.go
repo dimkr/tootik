@@ -25,12 +25,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"time"
 
 	"github.com/dimkr/tootik/ap"
 	"github.com/dimkr/tootik/cfg"
-	"github.com/dimkr/tootik/data"
 	"github.com/dimkr/tootik/inbox/note"
 	"github.com/dimkr/tootik/proof"
 )
@@ -44,15 +42,6 @@ type Inbox struct {
 var ErrActivityTooNested = errors.New("exceeded activity depth limit")
 
 func (inbox *Inbox) processCreateActivity(ctx context.Context, tx *sql.Tx, sender *ap.Actor, activity *ap.Activity, rawActivity string, post *ap.Object, shared bool) error {
-	u, err := url.Parse(post.ID)
-	if err != nil {
-		return fmt.Errorf("failed to parse post ID %s: %w", post.ID, err)
-	}
-
-	if !data.IsIDValid(u) {
-		return fmt.Errorf("received invalid post ID: %s", post.ID)
-	}
-
 	if len(post.To.OrderedMap)+len(post.CC.OrderedMap) > inbox.Config.MaxRecipients {
 		slog.Warn("Post has too many recipients", "activity", activity, "to", len(post.To.OrderedMap), "cc", len(post.CC.OrderedMap))
 		return nil
@@ -179,9 +168,9 @@ func (inbox *Inbox) processActivity(ctx context.Context, tx *sql.Tx, path sql.Nu
 			return errors.New("received an invalid follow request")
 		}
 
-		var ed25519Seed, mldsa44Seed []byte
+		var ed25519Seed, mldsa44Seed, slhdsa128PrivKey []byte
 		var followed ap.Actor
-		if err := tx.QueryRowContext(ctx, `select ed25519seed, mldsa44seed, json(actor) from persons where cid = ? order by ed25519seed is not null desc limit 1`, ap.Canonical(followedID)).Scan(&ed25519Seed, &mldsa44Seed, &followed); errors.Is(err, sql.ErrNoRows) {
+		if err := tx.QueryRowContext(ctx, `select ed25519seed, mldsa44seed, slhdsa128privkey, json(actor) from persons where cid = ? order by ed25519seed is not null desc limit 1`, ap.Canonical(followedID)).Scan(&ed25519Seed, &mldsa44Seed, &slhdsa128PrivKey, &followed); errors.Is(err, sql.ErrNoRows) {
 			var localFollowerID string
 			if err := tx.QueryRowContext(ctx, `select id from persons where cid = ? and ed25519seed is not null`, ap.Canonical(activity.Actor)).Scan(&localFollowerID); errors.Is(err, sql.ErrNoRows) {
 				return fmt.Errorf("received an invalid follow request for %s by %s", followedID, activity.Actor)
@@ -230,7 +219,7 @@ func (inbox *Inbox) processActivity(ctx context.Context, tx *sql.Tx, path sql.Nu
 				return fmt.Errorf("failed to insert follow %s: %w", activity.ID, err)
 			}
 
-			if err := inbox.AcceptFollow(ctx, &followed, proof.SigningSeed(&followed, ed25519Seed, mldsa44Seed), activity.Actor, activity.ID, tx); err != nil {
+			if err := inbox.AcceptFollow(ctx, &followed, proof.SigningSeed(&followed, ed25519Seed, mldsa44Seed, slhdsa128PrivKey), activity.Actor, activity.ID, tx); err != nil {
 				return fmt.Errorf("failed to accept %s: %w", activity.ID, err)
 			}
 		} else {
@@ -443,16 +432,16 @@ func (inbox *Inbox) processActivity(ctx context.Context, tx *sql.Tx, path sql.Nu
 		}
 
 		var actor ap.Actor
-		var ed25519Seed, mldsa44Seed []byte
+		var ed25519Seed, mldsa44Seed, slhdsa128PrivKey []byte
 		if err := tx.QueryRowContext(
 			ctx,
 			`
-			select ed25519seed, mldsa44seed, json(actor) from notes
+			select ed25519seed, mldsa44seed, slhdsa128privkey, json(actor) from notes
 			join persons on persons.id = notes.author
 			where notes.id = ? and notes.public = 1 and notes.deleted = 0 and persons.ed25519seed is not null
 			`,
 			postID,
-		).Scan(&ed25519Seed, &mldsa44Seed, &actor); errors.Is(err, sql.ErrNoRows) {
+		).Scan(&ed25519Seed, &mldsa44Seed, &slhdsa128PrivKey, &actor); errors.Is(err, sql.ErrNoRows) {
 			slog.Debug("Received invalid quote request", "activity", activity)
 			return nil
 		} else if err != nil {
@@ -462,7 +451,7 @@ func (inbox *Inbox) processActivity(ctx context.Context, tx *sql.Tx, path sql.Nu
 		if err := inbox.acceptRequest(
 			ctx,
 			&actor,
-			proof.SigningSeed(&actor, ed25519Seed, mldsa44Seed),
+			proof.SigningSeed(&actor, ed25519Seed, mldsa44Seed, slhdsa128PrivKey),
 			activity,
 			tx,
 		); err != nil {
