@@ -186,14 +186,22 @@ func (l *Listener) verifyRequest(r *http.Request, body []byte, flags ap.Resolver
 	return sig, actor, nil
 }
 
-func (l *Listener) verifyProof(ctx context.Context, activity *ap.Activity, raw []byte, flags ap.ResolverFlag, keys [4]httpsig.Key) (*ap.Actor, error) {
-	if m := ap.GatewayURLRegex.FindStringSubmatch(activity.Actor); m != nil {
-		if activity.Proof == (ap.Proof{}) {
-			return nil, fmt.Errorf("no proof by %s", activity.Actor)
+func (l *Listener) verifyProof(
+	ctx context.Context,
+	actorID string,
+	p ap.Proof,
+	ldContext any,
+	raw []byte,
+	flags ap.ResolverFlag,
+	keys [4]httpsig.Key,
+) (*ap.Actor, error) {
+	if m := ap.GatewayURLRegex.FindStringSubmatch(actorID); m != nil {
+		if p == (ap.Proof{}) {
+			return nil, fmt.Errorf("no proof by %s", actorID)
 		}
 
-		if m2 := ap.KeyRegex.FindStringSubmatch(activity.Proof.VerificationMethod); m2 == nil {
-			return nil, fmt.Errorf("proof is by %s, not %s", activity.Proof.VerificationMethod, activity.Actor)
+		if m2 := ap.KeyRegex.FindStringSubmatch(p.VerificationMethod); m2 == nil {
+			return nil, fmt.Errorf("proof is by %s, not %s", p.VerificationMethod, actorID)
 		} else if m2[1] != m[1] {
 			return nil, fmt.Errorf("proof is by %s, not %s", m2[1], m[1])
 		}
@@ -203,29 +211,29 @@ func (l *Listener) verifyProof(ctx context.Context, activity *ap.Activity, raw [
 			return nil, fmt.Errorf("failed to decode key %s to verify proof: %w", m[1], err)
 		}
 
-		if err := proof.Verify(publicKey, activity.Proof, activity.Context, raw); err != nil {
+		if err := proof.Verify(publicKey, p, ldContext, raw); err != nil {
 			return nil, fmt.Errorf("failed to verify proof using %s: %w", m[1], err)
 		}
 
-		return l.Resolver.ResolveID(ctx, keys, activity.Actor, flags)
+		return l.Resolver.ResolveID(ctx, keys, actorID, flags)
 	}
 
-	actor, err := l.Resolver.ResolveID(ctx, keys, activity.Proof.VerificationMethod, flags)
+	actor, err := l.Resolver.ResolveID(ctx, keys, p.VerificationMethod, flags)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get key %s to verify proof: %w", activity.Proof.VerificationMethod, err)
+		return nil, fmt.Errorf("failed to get key %s to verify proof: %w", p.VerificationMethod, err)
 	}
 
-	if actor.ID != activity.Actor {
-		return nil, fmt.Errorf("key %s belongs to %s, not %s", activity.Proof.VerificationMethod, actor.ID, activity.Actor)
+	if actor.ID != actorID {
+		return nil, fmt.Errorf("key %s belongs to %s, not %s", p.VerificationMethod, actor.ID, actorID)
 	}
 
-	publicKey, err := getKeyByID(actor, activity.Proof.VerificationMethod)
+	publicKey, err := getKeyByID(actor, p.VerificationMethod)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get key %s to verify proof: %w", activity.Proof.VerificationMethod, err)
+		return nil, fmt.Errorf("failed to get key %s to verify proof: %w", p.VerificationMethod, err)
 	}
 
-	if err := proof.Verify(publicKey, activity.Proof, activity.Context, raw); err != nil {
-		return nil, fmt.Errorf("failed to verify proof using %s: %w", activity.Proof.VerificationMethod, err)
+	if err := proof.Verify(publicKey, p, ldContext, raw); err != nil {
+		return nil, fmt.Errorf("failed to verify proof using %s: %w", p.VerificationMethod, err)
 	}
 
 	return actor, nil
