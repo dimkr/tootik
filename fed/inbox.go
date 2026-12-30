@@ -166,7 +166,9 @@ func (l *Listener) handleInbox(w http.ResponseWriter, r *http.Request) {
 
 func (l *Listener) verifyProofOrDeny(
 	ctx context.Context,
-	activity *ap.Activity,
+	id, actorID string,
+	p ap.Proof,
+	ldContext any,
 	rawActivity []byte,
 	flags ap.ResolverFlag,
 	keys [3]httpsig.Key,
@@ -178,19 +180,19 @@ func (l *Listener) verifyProofOrDeny(
 		json.NewEncoder(w).Encode(map[string]any{"error": err})
 	}
 
-	if activity.Proof != (ap.Proof{}) {
-		signer, err := l.verifyProof(ctx, activity, rawActivity, flags, keys)
+	if p != (ap.Proof{}) {
+		signer, err := l.verifyProof(ctx, actorID, p, ldContext, rawActivity, flags, keys)
 		if err == nil {
 			return signer, false
 		}
 
-		slog.Warn("Failed to verify integrity proof", "activity", activity, "proof", &activity.Proof, "error", err)
+		slog.Warn("Failed to verify integrity proof", "id", id, "proof", &p, "error", err)
 
 		/*
 			if a valid proof is mandatory (because it's a portable activity), request is cancelled or the signature is
 			invalid, deny the request
 		*/
-		if ap.IsPortable(activity.ID) ||
+		if ap.IsPortable(id) ||
 			errors.Is(err, context.Canceled) ||
 			errors.Is(err, context.DeadlineExceeded) ||
 			errors.Is(err, proof.ErrInvalidSignature) {
@@ -199,8 +201,8 @@ func (l *Listener) verifyProofOrDeny(
 		}
 	}
 
-	if ap.IsPortable(activity.ID) {
-		slog.Warn("Portable activity has no integrity proof", "activity", activity)
+	if ap.IsPortable(id) {
+		slog.Warn("Portable object has no integrity proof", "id", id)
 		denyProof(w, "integrity proof is required")
 		return nil, true
 	}
@@ -245,7 +247,17 @@ func (l *Listener) doHandleInbox(w http.ResponseWriter, r *http.Request, keys [3
 
 	var sig *httpsig.Signature
 
-	sender, denied := l.verifyProofOrDeny(r.Context(), &activity, rawActivity, flags, keys, w)
+	sender, denied := l.verifyProofOrDeny(
+		r.Context(),
+		activity.ID,
+		activity.Actor,
+		activity.Proof,
+		activity.Context,
+		rawActivity,
+		flags,
+		keys,
+		w,
+	)
 	if denied {
 		return
 	} else if sender != nil {
@@ -299,7 +311,23 @@ valid:
 	for queued.Type == ap.Announce {
 		if inner, ok := queued.Object.(*ap.Activity); ok {
 			queued = inner
-		} else if o, ok := queued.Object.(*ap.Object); ok && !ap.IsPortable(o.ID) {
+		} else if o, ok := queued.Object.(*ap.Object); ok {
+			if proofSender, denied := l.verifyProofOrDeny(
+				r.Context(),
+				o.ID,
+				o.AttributedTo,
+				o.Proof,
+				o.Context,
+				o.Raw(),
+				flags,
+				keys,
+				w,
+			); denied {
+				return
+			} else if proofSender != nil {
+				sender = proofSender
+			}
+
 			slog.Debug("Wrapping object with Update activity", "activity", &activity, "sender", sender.ID, "object", o.ID)
 
 			// hack for Lemmy: wrap a Page inside Announce with Update
@@ -324,7 +352,17 @@ valid:
 
 	// verify the proof on the unwrapped activity, so we can trust it and don't need to fetch it from its origin
 	if queued != &activity {
-		if proofSender, denied := l.verifyProofOrDeny(r.Context(), queued, queued.Raw(), flags, keys, w); denied {
+		if proofSender, denied := l.verifyProofOrDeny(
+			r.Context(),
+			queued.ID,
+			queued.Actor,
+			queued.Proof,
+			queued.Context,
+			queued.Raw(),
+			flags,
+			keys,
+			w,
+		); denied {
 			return
 		} else if proofSender != nil {
 			sender = proofSender
