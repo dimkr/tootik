@@ -164,6 +164,50 @@ func (l *Listener) handleInbox(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (l *Listener) verifyProofOrDeny(
+	ctx context.Context,
+	activity *ap.Activity,
+	rawActivity []byte,
+	flags ap.ResolverFlag,
+	keys [3]httpsig.Key,
+	w http.ResponseWriter,
+) (*ap.Actor, bool) {
+	denyProof := func(w http.ResponseWriter, err string) {
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{"error": err})
+	}
+
+	if activity.Proof != (ap.Proof{}) {
+		signer, err := l.verifyProof(ctx, activity, rawActivity, flags, keys)
+		if err == nil {
+			return signer, false
+		}
+
+		slog.Warn("Failed to verify integrity proof", "activity", activity, "proof", &activity.Proof, "error", err)
+
+		/*
+			if a valid proof is mandatory (because it's a portable activity), request is cancelled or the signature is
+			invalid, deny the request
+		*/
+		if ap.IsPortable(activity.ID) ||
+			errors.Is(err, context.Canceled) ||
+			errors.Is(err, context.DeadlineExceeded) ||
+			errors.Is(err, proof.ErrInvalidSignature) {
+			denyProof(w, err.Error())
+			return nil, true
+		}
+	}
+
+	if ap.IsPortable(activity.ID) {
+		slog.Warn("Portable activity has no integrity proof", "activity", activity)
+		denyProof(w, "integrity proof is required")
+		return nil, true
+	}
+
+	return nil, false
+}
+
 func (l *Listener) doHandleInbox(w http.ResponseWriter, r *http.Request, keys [3]httpsig.Key) {
 	if r.ContentLength > l.Config.MaxRequestBodySize {
 		slog.Warn("Ignoring big request", "size", r.ContentLength)
@@ -199,40 +243,13 @@ func (l *Listener) doHandleInbox(w http.ResponseWriter, r *http.Request, keys [3
 		flags |= ap.Offline
 	}
 
-	denyProof := func(w http.ResponseWriter, err string) {
-		w.WriteHeader(http.StatusUnauthorized)
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"error": err})
-	}
-
-	var sender *ap.Actor
 	var sig *httpsig.Signature
-	if activity.Proof != (ap.Proof{}) {
-		// if activity has an integrity proof, pretend it was sent by its actor even if forwarded by another
-		sender, err = l.verifyProof(r.Context(), &activity, rawActivity, flags, keys)
-		if err == nil {
-			goto valid
-		}
 
-		slog.Warn("Failed to verify integrity proof", "activity", &activity, "proof", &activity.Proof, "error", err)
-
-		/*
-			if a valid proof is mandatory (because it's a portable activity), request is cancelled or the signature is
-			invalid, don't fall back to verification of the HTTP signature
-		*/
-		if ap.IsPortable(activity.ID) ||
-			errors.Is(err, context.Canceled) ||
-			errors.Is(err, context.DeadlineExceeded) ||
-			errors.Is(err, proof.ErrInvalidSignature) {
-			denyProof(w, err.Error())
-			return
-		}
-	}
-
-	if ap.IsPortable(activity.ID) {
-		slog.Warn("Portable activity has no integrity proof", "activity", &activity)
-		denyProof(w, "integrity proof is required")
+	sender, denied := l.verifyProofOrDeny(r.Context(), &activity, rawActivity, flags, keys, w)
+	if denied {
 		return
+	} else if sender != nil {
+		goto valid
 	}
 
 	sig, sender, err = l.verifyRequest(r, rawActivity, flags, keys)
@@ -303,6 +320,15 @@ valid:
 		slog.Debug("Ignoring unsupported activity", "activity", &activity, "sender", sender.ID)
 		w.WriteHeader(http.StatusAccepted)
 		return
+	}
+
+	// verify the proof on the unwrapped activity, so we can trust it and don't need to fetch it from its origin
+	if queued != &activity {
+		if proofSender, denied := l.verifyProofOrDeny(r.Context(), queued, queued.Raw(), flags, keys, w); denied {
+			return
+		} else if proofSender != nil {
+			sender = proofSender
+		}
 	}
 
 	/*

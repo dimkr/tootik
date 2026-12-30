@@ -17,6 +17,7 @@ limitations under the License.
 package ap
 
 import (
+	"bytes"
 	"database/sql/driver"
 	"encoding/json"
 	"errors"
@@ -62,8 +63,14 @@ type anyActivity struct {
 }
 
 // Activity represents an ActivityPub activity.
+//
+// If unmarshaled from JSON and it's nested inside another, [Activity.Raw] returns the raw activity.
+//
 // Object can point to another Activity, an [Object] or a string.
 type Activity struct {
+	inner bool
+	raw   []byte
+
 	Context    any          `json:"@context,omitempty"`
 	ID         string       `json:"id"`
 	Type       ActivityType `json:"type"`
@@ -135,7 +142,7 @@ func (a *Activity) UnmarshalJSON(b []byte) error {
 	}
 
 	var object Object
-	var activity Activity
+	activity := Activity{inner: true}
 	var link string
 	if err := json.Unmarshal(common.Object, &activity); err == nil {
 		a.Object = &activity
@@ -158,7 +165,15 @@ func (a *Activity) UnmarshalJSON(b []byte) error {
 		}
 	}
 
+	if a.inner {
+		a.raw = bytes.Clone(b)
+	}
+
 	return nil
+}
+
+func (a *Activity) Raw() []byte {
+	return a.raw
 }
 
 func (a *Activity) Scan(src any) error {
