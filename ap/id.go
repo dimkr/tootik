@@ -17,6 +17,7 @@ limitations under the License.
 package ap
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -68,6 +69,10 @@ func Gateway(gw, id string) string {
 
 // Origins returns the origin and the host of an ActivityPub ID.
 func Origins(id string) (string, string, error) {
+	if id == "" {
+		return "", "", errors.New("empty ID")
+	}
+
 	u, err := url.Parse(id)
 	if err != nil {
 		return "", "", err

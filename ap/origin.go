@@ -143,7 +143,9 @@ func validateOrigin(domain string, activity *Activity, origin string, depth uint
 				return err
 			} else if objectOrigin != origin {
 				return fmt.Errorf("invalid object host: %s", objectOrigin)
-			} else if obj.AttributedTo != activity.Actor {
+			}
+
+			if obj.AttributedTo != activity.Actor {
 				authorOrigin, err := Origin(obj.AttributedTo)
 				if err != nil {
 					return err
@@ -152,7 +154,9 @@ func validateOrigin(domain string, activity *Activity, origin string, depth uint
 				if authorOrigin != origin {
 					return fmt.Errorf("invalid author host: %s", authorOrigin)
 				}
-			} else if obj.BackfillContext != "" && obj.InReplyTo == "" {
+			}
+
+			if obj.BackfillContext != "" && obj.InReplyTo == "" {
 				contextOrigin, err := Origin(obj.BackfillContext)
 				if err != nil {
 					return err
