@@ -299,7 +299,7 @@ valid:
 	for queued.Type == ap.Announce {
 		if inner, ok := queued.Object.(*ap.Activity); ok {
 			queued = inner
-		} else if o, ok := queued.Object.(*ap.Object); ok {
+		} else if o, ok := queued.Object.(*ap.Object); ok && !ap.IsPortable(o.ID) {
 			slog.Debug("Wrapping object with Update activity", "activity", &activity, "sender", sender.ID, "object", o.ID)
 
 			// hack for Lemmy: wrap a Page inside Announce with Update
